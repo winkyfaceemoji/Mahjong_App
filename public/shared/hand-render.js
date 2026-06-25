@@ -38,7 +38,7 @@ export function makeTileEl(tile, { small = false, selected = false, clickable = 
 // (no innerHTML), so player names need no escaping.
 export function buildHandDock({
   player, drawnId = null, selectedId = null, canDiscard = false, isTurn = false,
-  onTileClick = null, onOrganize = null, onShuffle = null, layout = 'compact',
+  onTileClick = null, onOrganize = null, onReorder = null, layout = 'compact',
 } = {}) {
   const dock = document.createElement('div');
   dock.className = 'hand-dock';
@@ -69,9 +69,11 @@ export function buildHandDock({
     });
     el.dataset.tileId = String(tile.id);
     if (tile.id === drawnId) el.classList.add('just-drawn');
+    if (onReorder) el.setAttribute('draggable', 'true');
     row.appendChild(el);
   });
   attachSeamlessHover(row);
+  if (onReorder) attachDragReorder(row, onReorder);
 
   // 3D 'bare': just the hand-tile bar — no header at all.
   if (bare) { dock.appendChild(row); return dock; }
@@ -105,10 +107,9 @@ export function buildHandDock({
     });
   }
   let controlsEl = null;
-  if (onOrganize || onShuffle) {
+  if (onOrganize) {
     controlsEl = document.createElement('div'); controlsEl.className = 'hand-dock-controls';
-    if (onOrganize) controlsEl.appendChild(ctrlBtn('↕ Organize', 'Sort your hand', onOrganize));
-    if (onShuffle)  controlsEl.appendChild(ctrlBtn('🔀 Shuffle', 'Shuffle your hand', onShuffle));
+    controlsEl.appendChild(ctrlBtn('↕ Sort Hand', 'Auto-sort your hand', onOrganize));
   }
 
   if (spread) {
@@ -165,6 +166,56 @@ function attachSeamlessHover(row) {
   row.addEventListener('pointerleave', () => {
     if (last) last.classList.remove('is-hover');
     last = null;
+  });
+}
+
+function attachDragReorder(row, onReorder) {
+  let dragSrcId = null;
+
+  row.addEventListener('dragstart', e => {
+    const tile = e.target.closest('.tile[data-tile-id]');
+    if (!tile) return;
+    dragSrcId = Number(tile.dataset.tileId);
+    e.dataTransfer.effectAllowed = 'move';
+    tile.classList.add('dragging');
+    for (const t of row.querySelectorAll('.tile.is-hover')) t.classList.remove('is-hover');
+  });
+
+  row.addEventListener('dragover', e => {
+    const target = e.target.closest('.tile[data-tile-id]');
+    if (!target) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    for (const t of row.querySelectorAll('.tile')) t.classList.remove('drop-left', 'drop-right');
+    const r = target.getBoundingClientRect();
+    target.classList.add(e.clientX < r.left + r.width / 2 ? 'drop-left' : 'drop-right');
+  });
+
+  row.addEventListener('dragleave', e => {
+    if (!row.contains(e.relatedTarget))
+      for (const t of row.querySelectorAll('.tile')) t.classList.remove('drop-left', 'drop-right');
+  });
+
+  row.addEventListener('drop', e => {
+    e.preventDefault();
+    const target = e.target.closest('.tile[data-tile-id]');
+    if (!target || dragSrcId == null) return;
+    const tgtId = Number(target.dataset.tileId);
+    if (tgtId === dragSrcId) return;
+    const tiles = [...row.querySelectorAll('.tile[data-tile-id]')];
+    const ids = tiles.map(t => Number(t.dataset.tileId));
+    const srcIdx = ids.indexOf(dragSrcId);
+    ids.splice(srcIdx, 1);
+    const newTgtIdx = ids.indexOf(tgtId);
+    const r = target.getBoundingClientRect();
+    ids.splice(e.clientX < r.left + r.width / 2 ? newTgtIdx : newTgtIdx + 1, 0, dragSrcId);
+    onReorder(ids);
+  });
+
+  row.addEventListener('dragend', () => {
+    dragSrcId = null;
+    for (const t of row.querySelectorAll('.tile'))
+      t.classList.remove('dragging', 'drop-left', 'drop-right');
   });
 }
 

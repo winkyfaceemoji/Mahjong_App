@@ -151,11 +151,11 @@ function publicRoom(room) {
   };
 }
 
-// Order a player's OWN hand for sending: auto-sorted by default, or — once they've hit Shuffle — in
-// their saved custom order, with any tiles not in that order (e.g. a freshly drawn tile) kept on the
-// right. The client additionally gaps the just-drawn tile (drawnId) on the far right.
+// Order a player's OWN hand for sending: deal/draw order by default, or in their
+// saved custom order (handOrder) with any new tiles appended on the right.
+// The client additionally gaps the just-drawn tile (drawnId) on the far right.
 function orderedHandFor(p) {
-  if (!p.handOrder) return sortTiles(p.hand);
+  if (!p.handOrder) return [...p.hand];
   const pos = new Map(p.handOrder.map((id, i) => [id, i]));
   return [...p.hand].sort((a, b) =>
     (pos.has(a.id) ? pos.get(a.id) : Infinity) - (pos.has(b.id) ? pos.get(b.id) : Infinity));
@@ -208,16 +208,16 @@ function clearTurnTimer(g) {
   g.turnDeadline = null; g.turnSeat = null; g.turnTotalMs = null;
 }
 
-// Choose a tile to auto-discard on a turn timeout: the just-drawn tile (tsumogiri)
-// when it's in hand and not a flower, otherwise the player's VISIBLE rightmost tile
-// (covers a pong/chow pickup that owes a discard without having drawn). Flowers are
-// auto-extracted on draw so the hand normally has none; the last-tile fallback is a
-// defensive guard so a turn can never stall on a degenerate all-flower hand.
+// Choose a tile to auto-discard on a turn timeout: the player's pending selection
+// (if they highlighted one before the clock ran out), then the just-drawn tile
+// (tsumogiri), then the VISIBLE rightmost tile as a last resort.
 function autoDiscardTile(room, seat) {
   const p = room.players[seat];
+  const pending = p.pendingDiscardId != null ? p.hand.find(t => t.id === p.pendingDiscardId) : null;
+  if (pending && pending.suit !== 'flower') return pending;
   let tile = room.game.drawnGapId ? p.hand.find(t => t.id === room.game.drawnGapId) : null;
   if (!tile || tile.suit === 'flower') {
-    const ordered = orderedHandFor(p).filter(t => t.suit !== 'flower'); // display order, as the player sees it
+    const ordered = orderedHandFor(p).filter(t => t.suit !== 'flower');
     tile = ordered.length ? ordered[ordered.length - 1] : (p.hand[p.hand.length - 1] || null);
   }
   return tile;
@@ -319,10 +319,11 @@ function drawReplacement(room, playerIndex) {
   const g = room.game;
   if (g.wall.length === 0) return;
   const tile = g.wall.pop();
-  room.players[playerIndex].hand.push(tile);
+  const p = room.players[playerIndex];
+  p.hand.push(tile);
   g.lastDraw = { seat: playerIndex, tile };
   g.drawnGapId = tile.id; // the kong replacement is a fresh draw — gap it on the right
-  drawFlowers(room, playerIndex);
+  if (p.isBot) drawFlowers(room, playerIndex);
   g.kongReplacement = playerIndex;
 }
 
@@ -503,7 +504,7 @@ function advanceTurn(room) {
   p.hand.push(drawn);
   g.lastDraw = { seat: g.currentTurn, tile: drawn };
   g.drawnGapId = drawn.id; // gap this freshly drawn tile on the right of the owner's hand
-  drawFlowers(room, g.currentTurn);
+  if (p.isBot) drawFlowers(room, g.currentTurn); // humans declare flowers manually via playFlower
   g.phase = 'discard';
   g.lastDiscard = null;
   broadcast(room);
@@ -772,6 +773,7 @@ function doDiscard(room, playerIndex, tileId) {
   const idx = p.hand.findIndex(t => t.id === tileId);
   if (idx === -1) return;
   clearTurnTimer(g); // the player acted (or was auto-acted) — stop their turn clock
+  p.pendingDiscardId = null; // selection consumed (or irrelevant after an explicit discard)
 
   const tile = p.hand.splice(idx, 1)[0];
   g.drawnGapId = null; // the player has discarded — nothing is "freshly drawn" now
@@ -1228,6 +1230,49 @@ io.on('connection', (socket) => {
     const room = rooms[code];
     if (!room || playerIndex === undefined) return;
     doDiscard(room, playerIndex, tileId);
+  });
+
+  socket.on('reorderHand', ({ order }) => {
+    const { code, playerIndex } = socket.data || {};
+    const room = rooms[code];
+    if (!room || playerIndex === undefined) return;
+    const p = room.players[playerIndex];
+    if (!p || !Array.isArray(order)) return;
+    const handIds = new Set(p.hand.map(t => t.id));
+    if (order.length !== p.hand.length || !order.every(id => handIds.has(Number(id)))) return;
+    p.handOrder = order.map(Number);
+    // Clear the just-drawn gap — player has intentionally repositioned the tile.
+    if (room.game) { room.game.drawnGapId = null; broadcast(room); }
+  });
+
+  socket.on('playFlower', () => {
+    const { code, playerIndex } = socket.data || {};
+    const room = rooms[code];
+    if (!room || playerIndex === undefined) return;
+    const g = room.game;
+    if (!g || room.state !== 'playing') return;
+    if (g.phase !== 'discard' || g.currentTurn !== playerIndex) return;
+    const p = room.players[playerIndex];
+    const flowerIdx = p.hand.findIndex(t => t.suit === 'flower');
+    if (flowerIdx === -1) return;
+    const flower = p.hand.splice(flowerIdx, 1)[0];
+    p.flowers.push(flower);
+    if (g.wall.length > 0) {
+      const repl = g.wall.pop();
+      p.hand.push(repl);
+      g.drawnGapId = repl.id;
+      if (g.lastDraw && g.lastDraw.seat === playerIndex) g.lastDraw = { seat: playerIndex, tile: repl };
+    }
+    broadcast(room);
+  });
+
+  socket.on('selectTile', ({ tileId }) => {
+    const { code, playerIndex } = socket.data || {};
+    const room = rooms[code];
+    if (!room || playerIndex === undefined) return;
+    const p = room.players[playerIndex];
+    if (!p) return;
+    p.pendingDiscardId = (typeof tileId === 'number') ? tileId : null;
   });
 
   // Hand-order controls — a player's OWN concealed hand only (invisible to opponents, no fairness

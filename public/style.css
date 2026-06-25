@@ -245,10 +245,37 @@ select.cfg-control { cursor: pointer; }
   margin-inline: auto;
 }
 
+/* Wall segments — 4 strips of xs tile-backs framing the discard pile. */
+.wall-seg {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+  z-index: 0;
+  gap: 0;
+}
+#wall-top    { flex-direction: row;    top: 32px;    left: 50%; transform: translateX(-50%); }
+#wall-bottom { flex-direction: row;    bottom: 4px;  left: 50%; transform: translateX(-50%); }
+#wall-left   { flex-direction: column; left: 4px;    top:  50%; transform: translateY(-50%); }
+#wall-right  { flex-direction: column; right: 4px;   top:  50%; transform: translateY(-50%); }
+
+/* Face-down concealed hand for all opponent positions. */
+.player-hand-back {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+#player-left .player-hand-back, #player-right .player-hand-back {
+  width: auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
 /* Side players (left/right): melds + flowers stack in fixed-width, centered rows.
    The width is pinned to exactly 4 small tiles so it never changes with hand size
    or a Gong's 4th tile; flowers wrap to a new centered row after 4 (up to 8 → 2
-   rows). No face-down hand is rendered here. */
+   rows). */
 #player-left .player-melds, #player-right .player-melds {
   flex-direction: column;
   align-items: center;

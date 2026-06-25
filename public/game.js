@@ -188,6 +188,7 @@ function render() {
   renderArea('left',  atPos.left,  s);
 
   renderDiscards(s);
+  renderWall(s);
   renderActions(s);
   updateTimer(s);
 }
@@ -374,7 +375,7 @@ function renderDock(pIdx, s) {
     isTurn: s.currentTurn === pIdx,
     onTileClick: (id) => handleTileClick(id),
     onOrganize: () => socket.emit('organizeHand'),
-    onShuffle: () => socket.emit('shuffleHand'),
+    onReorder: (ids) => socket.emit('reorderHand', { order: ids }),
     layout: 'spread',
   }));
 }
@@ -395,11 +396,17 @@ function renderArea(position, pIdx, s) {
   nameRow.className = 'player-name';
   const windMap = { east:'東', south:'南', west:'西', north:'北' };
   nameRow.innerHTML = `<span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</span><span class="seat-wind">${windMap[p.seatWind]}</span><span class="player-points" title="Session score">${p.points ?? 0}</span>`;
-  nameRow.innerHTML += `<span class="hand-count">(${p.handCount})</span>`;
   el.appendChild(nameRow);
 
-  // Revealed tiles (flowers + melds) — no face-down hand; the concealed-hand size is
-  // the (handCount) number in the name row. The top ('opposite') player lays flowers
+  // Face-down concealed hand
+  if (p.handCount > 0) {
+    const backRow = document.createElement('div');
+    backRow.className = 'player-hand-back';
+    for (let i = 0; i < p.handCount; i++) backRow.appendChild(makeTile('back', { small: true }));
+    el.appendChild(backRow);
+  }
+
+  // Revealed tiles (flowers + melds). The top ('opposite') player lays flowers
   // and melds on ONE shared row so a forming meld joins the existing row rather than
   // adding a new one (which would grow the top cell and push the whole board down).
   // Left/right keep them stacked in their fixed-width rows.
@@ -446,6 +453,27 @@ function renderDiscards(s) {
   });
 }
 
+// ── Wall ─────────────────────────────────────────────────────────────────────
+// Each display slot represents 2 stacked tiles. Depletion goes right→top→left→bottom
+// matching the direction tiles are drawn in HK mahjong.
+const WALL_SLOTS_PER_SIDE = 18; // 144 tiles / 4 sides / 2 per slot
+
+function renderWall(s) {
+  let remaining = Math.floor((s.wallCount || 0) / 2);
+  for (const side of ['right', 'top', 'left', 'bottom']) {
+    const el = document.getElementById(`wall-${side}`);
+    if (!el) continue;
+    el.innerHTML = '';
+    const count = Math.min(remaining, WALL_SLOTS_PER_SIDE);
+    remaining = Math.max(0, remaining - WALL_SLOTS_PER_SIDE);
+    for (let i = 0; i < count; i++) {
+      const t = makeTile('back');
+      t.classList.add('xs');
+      el.appendChild(t);
+    }
+  }
+}
+
 // ── Action bar ───────────────────────────────────────────────────────────────
 function renderActions(s) {
   const btnWin     = document.getElementById('btn-win');
@@ -463,6 +491,17 @@ function renderActions(s) {
 
   // My discard turn
   if (s.phase === 'discard' && s.currentTurn === myIndex && me.hand) {
+    const heldFlower = me.hand.find(t => t.suit === 'flower');
+    if (heldFlower) {
+      // Must declare flower before doing anything else.
+      const btn = document.createElement('button');
+      btn.className = 'action-btn';
+      btn.textContent = '🌸 Declare Flower';
+      btn.onclick = () => socket.emit('playFlower');
+      selfPanel.appendChild(btn);
+      return;
+    }
+
     if (selectedTileId !== null) btnDiscard.classList.remove('hidden');
 
     // Self-draw win check
@@ -645,6 +684,7 @@ function handleTileClick(tileId) {
     discardSelected();
   } else {
     selectedTileId = tileId;
+    socket.emit('selectTile', { tileId });
     render();
   }
 }

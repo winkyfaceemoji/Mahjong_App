@@ -29,6 +29,8 @@
   cursor: default;
 }
 .tile.sm { width: 34px; height: 48px; }
+.tile.xs { width: 13px; height: 18px; border-radius: 2px; border-width: 1px; margin: 1px; box-shadow: 1px 1px 0 var(--tile-card-shadow); }
+.tile.xs.tile-back::after { inset: 2px; border-radius: 1px; background: repeating-linear-gradient(45deg, var(--tile-back-panel) 0 3px, var(--tile-back-panel-edge) 3px 6px); }
 
 /* Unified rendered face image (man/pin/bam/wind/dragon). */
 .tile-face { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
@@ -52,6 +54,11 @@
 
 /* State modifiers (work for <img>, CSS-back, and flower tiles alike). */
 .tile.clickable { cursor: pointer; }
+.tile[draggable="true"] { cursor: grab; }
+.tile[draggable="true"].clickable { cursor: pointer; }
+.tile.dragging { opacity: 0.35; }
+.tile.drop-left  { box-shadow: -3px 0 0 var(--gold, #f0c040), 2px 3px 0 var(--tile-card-shadow); }
+.tile.drop-right { box-shadow:  3px 0 0 var(--gold, #f0c040), 2px 3px 0 var(--tile-card-shadow); }
 .tile.selected {
   transform: translateY(-12px);
   box-shadow: 0 14px 0 var(--tile-card-shadow), 0 0 0 2px #4caf50;

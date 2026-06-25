@@ -68,9 +68,12 @@
 
     // Preset + mode row
     const presetSel = el('select', { class: 'rs-input' });
-    presetSel.appendChild(el('option', { value: '', text: 'Presets…' }));
+    presetSel.appendChild(el('option', { value: '', text: 'Custom' }));
     Object.values(catalog.presets).forEach(pr => presetSel.appendChild(el('option', { value: pr.id, text: pr.name })));
     (opts.savedPresets || []).forEach(sp => presetSel.appendChild(el('option', { value: 'saved:' + sp.id, text: '★ ' + sp.name })));
+    // Reflect the active preset in the selector.
+    const savedMatch = (opts.savedPresets || []).find(s => s.id === ruleset.id);
+    presetSel.value = savedMatch ? 'saved:' + ruleset.id : (catalog.presets[ruleset.id] ? ruleset.id : '');
     presetSel.addEventListener('change', () => {
       const v = presetSel.value;
       if (!v) return;
@@ -80,7 +83,6 @@
       } else if (catalog.presets[v]) {
         loadRuleset(catalog.presets[v]);
       }
-      presetSel.value = '';
     });
 
     const modeSel = el('select', { class: 'rs-input' });
