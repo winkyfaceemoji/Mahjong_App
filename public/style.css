@@ -16,7 +16,7 @@
   --shadow: rgba(0,0,0,0.45);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; }
+html, body { height: 100%; min-width: 780px; min-height: 560px; }
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
   background: var(--felt);
@@ -134,13 +134,14 @@ select.cfg-control { cursor: pointer; }
 #board {
   flex: 1;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  /* Fixed side columns (wide enough for the 4-tile melds + name row) so a turn's
-     ▶ indicator or a changing hand-count can't resize them and ripple the center. */
-  grid-template-columns: 188px 1fr 188px;
+  grid-template-rows: minmax(0, 90px) 1fr minmax(0, 90px);
+  grid-template-columns: minmax(100px, 140px) minmax(240px, 1fr) minmax(100px, 140px);
   gap: 4px;
   padding: 8px;
   min-height: 0;
+  max-width: 1300px;
+  margin-inline: auto;
+  width: 100%;
 }
 
 .player-area {
@@ -149,14 +150,47 @@ select.cfg-control { cursor: pointer; }
   transition: background 0.3s;
 }
 
-/* Top player - spans middle column */
+
+/* Top player - horizontal strip: name | hand (flex:1) | melds */
 #player-top {
   grid-column: 2;
   grid-row: 1;
   display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+#player-top .player-name    { flex-shrink: 0; border-right: 1px solid rgba(255,255,255,0.12); padding-right: 10px; }
+#player-top .player-hand-back {
+  flex: 1;
+  margin-bottom: 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-self: center;
+}
+/* Melds and flowers are now direct children of the #player-top flex-row */
+#player-top .player-melds  { flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.12); padding-left: 10px; }
+#player-top { overflow: hidden; }
+#player-top .player-flowers { margin-top: 0; flex-wrap: nowrap; }
+
+/* Corners (row 1 & 3): content area for side-player info and local-player badge */
+#corner-tl, #corner-tr {
+  padding: 6px;
+  border-radius: 10px;
+  display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  overflow: hidden;
 }
+#corner-tl .player-melds, #corner-tr .player-melds {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 /* Left player */
 #player-left {
   grid-column: 1;
@@ -164,7 +198,7 @@ select.cfg-control { cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 }
 /* Center */
 #center {
@@ -177,8 +211,12 @@ select.cfg-control { cursor: pointer; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 0;
+  min-height: 200px;
+  min-width: 240px;
+  max-width: 680px;
   position: relative;
+  justify-self: center;
+  width: 100%;
 }
 /* Right player */
 #player-right {
@@ -187,7 +225,7 @@ select.cfg-control { cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 }
 /* Corner cells (empty, decorative) */
 #corner-tl { grid-column:1; grid-row:1; }
@@ -210,59 +248,81 @@ select.cfg-control { cursor: pointer; }
 .player-melds { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .meld { display: flex; margin: 2px; background: rgba(0,0,0,0.2); border-radius: 6px; padding: 2px; }
 .player-flowers { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-/* Top ('opposite') player: flowers + melds share one row (built in renderArea) so a
-   forming meld joins it instead of adding a row that would push the board down. */
-.player-tray { display: flex; align-items: flex-start; justify-content: center; gap: 12px;
-  /* Reserve a full meld-row of height up front (kept even when empty) so the first
-     flower/meld fills it instead of growing the top cell and pushing the board down. */
-  min-height: 64px; }
+/* Top player: flowers + melds tray on the right side of the horizontal strip. */
+.player-tray { display: flex; align-items: flex-start; justify-content: center; gap: 12px; }
 
-/* Discard pile */
-/* Pinned to the top of the discard window: round·hand at the top-left, wall at the top-right. */
-#center-info { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; font-size: 1rem; opacity: 0.85; z-index: 1; }
-#discard-pile {
+/* Draw pile count + round wind — centred in the table */
+#center-info {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  /* Rows grow symmetrically from the middle: one row sits centred; a second pushes the
-     pair apart evenly, the midpoint staying at the window's vertical centre. "safe" keeps
-     a tall pile that overflows from clipping its top rows — it falls back to top-aligned
-     (scrollable) once the tiles no longer fit. */
-  align-content: safe center;
-  gap: 1px;
-  /* Fill the felt window with a window-driven (not discard-count-driven) height, so the
-     pile never re-centres/jumps as tiles accumulate. Vertical padding just clears the
-     turn-token pucks at the top/bottom edges — so the empty space above/below is that
-     small clearance rather than a big fixed-box margin. */
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 40px 0;
-  overflow-y: auto;
-  width: 100%;
-  /* Cap each row at 22 small tiles (≈858px) so wide/ultra-wide screens wrap into a
-     neat block instead of one long line; narrower screens still wrap earlier. */
-  max-width: 858px;
-  margin-inline: auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 1rem;
+  opacity: 0.85;
+  z-index: 1;
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
 }
-
-/* Wall segments — 4 strips of xs tile-backs framing the discard pile. */
-.wall-seg {
+/* Per-player discard zones — each anchored to the edge nearest that player */
+.discard-zone {
   position: absolute;
   display: flex;
-  pointer-events: none;
-  z-index: 0;
-  gap: 0;
+  flex-wrap: wrap;
+  gap: 2px;
 }
-#wall-top    { flex-direction: row;    top: 32px;    left: 50%; transform: translateX(-50%); }
-#wall-bottom { flex-direction: row;    bottom: 4px;  left: 50%; transform: translateX(-50%); }
-#wall-left   { flex-direction: column; left: 4px;    top:  50%; transform: translateY(-50%); }
-#wall-right  { flex-direction: column; right: 4px;   top:  50%; transform: translateY(-50%); }
+.dz-top {
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(175px, 58%, 300px);
+  justify-content: center;
+  align-content: flex-start;
+}
+.dz-bottom {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(175px, 58%, 300px);
+  justify-content: center;
+  align-content: flex-end;
+  flex-wrap: wrap-reverse;
+}
+.dz-left {
+  left: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  flex-wrap: wrap;
+  height: clamp(80px, 58%, 220px);
+  gap: 0 4px;
+}
+.dz-left .tile {
+  transform: rotate(90deg);
+  margin: -7px 0;
+}
+.dz-right {
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  flex-wrap: wrap-reverse;
+  height: clamp(80px, 58%, 220px);
+  gap: 0 4px;
+}
+.dz-right .tile {
+  transform: rotate(-90deg);
+  margin: -7px 0;
+}
 
 /* Face-down concealed hand for all opponent positions. */
 .player-hand-back {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 2px;
   margin-bottom: 4px;
 }
@@ -270,23 +330,44 @@ select.cfg-control { cursor: pointer; }
   width: auto;
   flex-direction: column;
   flex-wrap: nowrap;
+  gap: 0;
 }
 
-/* Side players (left/right): melds + flowers stack in fixed-width, centered rows.
-   The width is pinned to exactly 4 small tiles so it never changes with hand size
-   or a Gong's 4th tile; flowers wrap to a new centered row after 4 (up to 8 → 2
-   rows). */
-#player-left .player-melds, #player-right .player-melds {
+/* Rotate side-player tiles so they face the center.
+   .tile.sm is 34×48px; after 90° rotation the visual is 48×34px.
+   margin: -7px 0 collapses the layout height from 48 → 34px so tiles
+   stack tightly without gaps — the slight visual overlap looks natural. */
+#player-left  .player-hand-back .tile { transform: rotate(90deg);  margin: -7px 0; }
+#player-right .player-hand-back .tile { transform: rotate(-90deg); margin: -7px 0; }
+
+/* Meld tiles in the side strip get a small top gap to separate them from the hidden tiles,
+   and a gold-tinted border so face-up meld tiles are distinguishable from each other. */
+#player-left  .side-meld-tile:first-of-type,
+#player-right .side-meld-tile:first-of-type { margin-top: 6px; }
+#player-left  .side-meld-tile,
+#player-right .side-meld-tile { border-color: rgba(200,169,110,0.9); }
+
+/* Bottom corner cells hold side-player melds (south end = "right" from each player's POV) */
+#corner-bl, #corner-br {
+  padding: 6px;
+  border-radius: 10px;
+  display: flex;
   flex-direction: column;
   align-items: center;
-  width: 164px;
+  justify-content: flex-start;
+  gap: 4px;
+  overflow: hidden;
 }
-#player-left .player-flowers, #player-right .player-flowers {
-  width: 164px;
-}
-/* Clip rather than widen: keeps the fixed side column from being pushed by a long
-   name row (the melds/flowers are already width-capped above). */
-#player-left, #player-right { overflow: hidden; }
+#corner-bl .player-melds, #corner-br .player-melds { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+
+/* Side columns: clip to column width, separator border facing the center board */
+#player-left  { overflow: hidden; border-right: 1px solid rgba(255,255,255,0.12); }
+#player-right { overflow: hidden; border-left:  1px solid rgba(255,255,255,0.12); }
+
+/* Drag-to-discard: ring on #center when it's the player's turn; brightens when tile hovers over */
+#center { transition: box-shadow 0.15s; }
+#center.discard-target { box-shadow: inset 0 0 0 2px rgba(240, 192, 64, 0.22); }
+#center.discard-target.drag-over { box-shadow: inset 0 0 0 3px var(--gold), 0 0 24px rgba(240, 192, 64, 0.25); }
 
 /* Action bar */
 #action-bar {
@@ -324,48 +405,107 @@ select.cfg-control { cursor: pointer; }
 .kong-btn { background: #e65100; color: #fff; }
 .chow-btn { background: #1565c0; color: #fff; }
 .pass-btn { background: rgba(255,255,255,0.15); color: #fff; border: 2px solid rgba(255,255,255,0.3); }
+
+/* Claim buttons that show the tile set (pong/chow/kong) */
+.claim-tile-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px 8px;
+}
+.claim-btn-tiles {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.claim-btn-tiles .tile { margin: 0; pointer-events: none; cursor: inherit; }
+.claim-btn-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
 .claim-sent { font-size: 0.9rem; opacity: 0.8; padding: 4px 0; }
 .hidden { display: none !important; }
 
-/* ─── 2D hand dock — "spread" layout (game.html only; the 3D HUD keeps the compact
-   centred header). buildHandDock(layout:'spread') emits a name-only header followed by
-   a 3-zone body grid: flowers/melds cluster (far left) · centred hand · controls. ─── */
-.hand-dock--spread .hand-dock-header {
-  min-height: 0;            /* name only now — don't reserve a whole tile-row of height */
-  margin-bottom: 2px;
-}
+/* ─── 2D hand dock — "spread" layout ─── */
+.hand-dock--spread .hand-dock-header { min-height: 0; margin-bottom: 2px; }
 .hand-dock--spread .hand-dock-body {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;  /* equal flanks keep the hand dead-centre */
-  align-items: end;                     /* clusters sit at the hand's baseline */
-  column-gap: 40px;                     /* comfortably > the hover reach (a +16px
-                                           neighbour shift / ~10px scale) so the
-                                           lift/spread — and its drop-shadow — never
-                                           crowd the flanking clusters */
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  column-gap: 0;   /* spacing comes from the side/right group padding + border */
   width: 100%;
 }
-/* col 1 — flowers + melds, pinned to the far bottom-left. Melds stack vertically and the
-   flowers wrap, so the cluster stays narrow and only grows taller (mirrors side seats). */
+
+/* col 1 — flowers: compact tiles stacked 2-per-row, left-aligned with a right border */
 .hand-dock--spread .hand-dock-side {
-  grid-column: 1; justify-self: start;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  grid-column: 1; justify-self: end;
+  display: flex; align-items: flex-end;
+  padding-right: 20px;
+  border-right: 1px solid rgba(255,255,255,0.12);
   min-width: 0;
 }
-.hand-dock--spread .hand-dock-side .hand-dock-flowers { flex-wrap: wrap; max-width: 168px; }
-.hand-dock--spread .hand-dock-side .hand-dock-melds { flex-direction: column; gap: 4px; }
-/* col 2 — the hand (unchanged); centred by the equal 1fr flanks. */
-.hand-dock--spread .hand-dock-row { grid-column: 2; }
-/* col 3 — Organize / Shuffle side by side, just right of the hand. */
-.hand-dock--spread .hand-dock-controls {
-  grid-column: 3; justify-self: start; margin-bottom: 6px;
+.hand-dock--spread .hand-dock-side .hand-dock-flowers {
+  display: flex; flex-wrap: wrap;
+  justify-content: flex-end;
+  width: 52px;   /* exactly 2 compact tiles per row */
+  gap: 2px;
+}
+/* Compact flower tiles — roughly 2/3 the sm size */
+.hand-dock--spread .hand-dock-side .tile {
+  width: 22px; height: 30px; margin: 0; border-radius: 4px;
+}
+.hand-dock--spread .hand-dock-side .tile .tile-glyph { font-size: 14px; }
+.hand-dock--spread .hand-dock-side .tile .tile-label { font-size: 6px; }
+.hand-dock--spread .hand-dock-side .tile .tile-face   { object-fit: cover; }
+
+/* col 2 — hand tiles only, centred */
+.hand-dock--spread .hand-center-group {
+  grid-column: 2;
+  display: flex; align-items: flex-end;
+  padding: 0 24px;
 }
 
-/* 2D-only: park the discard panel in the very bottom-right corner (the chat moved to the
-   top-right). The now-tall panel sits BELOW the right seat's vertically-centred melds and
-   laps only over the hand dock's empty far-right. The `body >` lifts specificity above
-   indicator.css (loaded AFTER style.css); in 2D the panel is a direct child of <body>,
-   while the 3D client mounts it inside #hud and keeps the shared corner position. */
-body > .ind-discard-panel { right: 16px; bottom: 16px; }
+/* col 3 — melds (left) beside controls (right), separated by a gap, left border */
+.hand-dock--spread .hand-dock-right {
+  grid-column: 3; justify-self: start;
+  display: flex; flex-direction: row; align-items: flex-end; gap: 20px;
+  padding-left: 20px; margin-bottom: 6px;
+  border-left: 1px solid rgba(255,255,255,0.12);
+}
+.hand-dock--spread .hand-dock-right .hand-dock-melds {
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  justify-content: flex-start; align-items: flex-end; gap: 4px;
+}
+.hand-dock--spread .hand-dock-right .hand-dock-controls {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  flex-shrink: 0;
+  border-left: 1px solid rgba(255,255,255,0.12);
+  padding-left: 16px;
+}
+
+/* 2D-only: discard panel overlaid at the center of #center */
+#center .ind-discard-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  right: auto; bottom: auto;
+  z-index: 10;
+  backdrop-filter: blur(4px);
+  background: linear-gradient(to top, rgba(8,10,12,0.88), rgba(8,10,12,0.72));
+}
+#center .ind-dp-tilewrap .tile {
+  width: 52px;
+  height: 72px;
+}
+/* Halo SVG is built for the large 128×176 hero tile — hide it at medium size */
+#center .ind-halo { display: none; }
+#center .ind-dp-num { display: none !important; }
+#center .ind-dp-cap { font-size: 0.82rem; }
 
 /* Game over overlay */
 #game-over {

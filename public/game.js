@@ -16,6 +16,7 @@ let roomCode = null;
 let gameState = null;
 let selectedTileId = null;
 let claimResponded = false;
+let dragDiscardEnabled = localStorage.getItem('mj-drag-discard') !== 'false';
 
 const token = buildToken(); token.setSlideMs(TIMING.tokenSlideMs);
 const boardHalo = makePerimeterHalo(34, 48, { gap: 3, stroke: 3, radius: 6 }); // .tile.sm size
@@ -32,12 +33,14 @@ let lastDiscardEl = null; // newest discard-pile tile element (captured in rende
 function mountIndicators() {
   const layer = document.getElementById('bubble-layer');
   if (!layer.contains(token.el)) layer.appendChild(token.el);
-  if (!document.body.contains(discardCtl.el)) document.body.appendChild(discardCtl.el);
+  const center = document.getElementById('center');
+  if (center && !center.contains(discardCtl.el)) center.appendChild(discardCtl.el);
 }
 function placeBoardHalo() {
-  const pile = document.getElementById('discard-pile');
-  const last = lastDiscardEl;   // captured in renderDiscards — avoids a querySelectorAll every ~80ms tick
-  if (!pile || !last || !last.isConnected) { boardHalo.svg.remove(); return; }
+  const last = lastDiscardEl;
+  if (!last || !last.isConnected) { boardHalo.svg.remove(); return; }
+  const pile = last.parentElement;
+  if (!pile) { boardHalo.svg.remove(); return; }
   if (getComputedStyle(pile).position === 'static') pile.style.position = 'relative';
   pile.appendChild(boardHalo.svg);
   boardHalo.svg.style.left = (last.offsetLeft + last.offsetWidth / 2) + 'px';
@@ -62,7 +65,6 @@ function init() {
   if (socket.connected) doRejoin();
 
   document.getElementById('btn-win').addEventListener('click', () => socket.emit('declareWin'));
-  document.getElementById('btn-discard').addEventListener('click', discardSelected);
   document.getElementById('btn-next-hand').addEventListener('click', toggleNextVote);
   document.getElementById('btn-vote-end').addEventListener('click', toggleEndVote);
   document.getElementById('btn-lobby').addEventListener('click', () => socket.emit('returnToLobby'));
@@ -177,8 +179,7 @@ function render() {
   }
 
   // Header
-  document.getElementById('wall-info').textContent = `Wall: ${s.wallCount}`;
-  updateStatus(s);
+  document.getElementById('wall-info').textContent = `Draw Pile: ${s.wallCount}`;
   updateRoundWind(s);
 
   // Local hand → the pinned bottom dock; opponents → their seat areas.
@@ -188,32 +189,10 @@ function render() {
   renderArea('left',  atPos.left,  s);
 
   renderDiscards(s);
-  renderWall(s);
   renderActions(s);
   updateTimer(s);
 }
 
-function updateStatus(s) {
-  if (s.phase === 'over') return;
-  const isMe = s.currentTurn === myIndex;
-  let text, cls;
-  if (s.phase === 'discard') {
-    text = isMe ? 'Your turn — select a tile to discard' : `${s.players[s.currentTurn]?.name}'s turn`;
-    cls  = isMe ? 'my-turn' : 'waiting';
-  } else if (s.phase === 'claim') {
-    text = `${s.players[s.lastDiscardPlayer]?.name} discarded`;
-    cls  = 'claiming';
-  } else if (s.phase === 'rob') {
-    const declarer = s.robKong ? s.players[s.robKong.seat]?.name : '';
-    text = s.robKong && s.robKong.seat === myIndex
-      ? 'Adding kong — others may rob…'
-      : `${declarer} is adding a kong — rob?`;
-    cls  = 'claiming';
-  } else {
-    text = '...'; cls = 'waiting';
-  }
-  setStatus(text, cls);
-}
 
 function setStatus(text, cls) {
   const el = document.getElementById('status');
@@ -365,40 +344,63 @@ function showFinalStandings(standings) {
 function renderDock(pIdx, s) {
   const dock = document.getElementById('dock');
   if (!dock) return;
+  const canDiscard = s.phase === 'discard' && s.currentTurn === myIndex;
+  document.getElementById('center')?.classList.toggle('discard-target', canDiscard);
   if (pIdx === undefined) { dock.replaceChildren(); return; }
   const p = s.players[pIdx];
+  const doDiscard = canDiscard ? (tileId) => {
+    socket.emit('discard', { tileId });
+    selectedTileId = null;
+  } : null;
   dock.replaceChildren(buildHandDock({
     player: p,
     drawnId: s.drawnId ?? null,
     selectedId: selectedTileId,
-    canDiscard: s.phase === 'discard' && s.currentTurn === myIndex,
+    canDiscard,
     isTurn: s.currentTurn === pIdx,
-    onTileClick: (id) => handleTileClick(id),
+    dragToDiscard: dragDiscardEnabled,
+    onTileClick: canDiscard ? (id) => {
+      selectedTileId = id;
+      socket.emit('selectTile', { tileId: id });
+      render();
+    } : null,
     onOrganize: () => socket.emit('organizeHand'),
     onReorder: (ids) => socket.emit('reorderHand', { order: ids }),
+    onDiscard: doDiscard,
+    onToggleDrag: () => {
+      dragDiscardEnabled = !dragDiscardEnabled;
+      localStorage.setItem('mj-drag-discard', String(dragDiscardEnabled));
+      render();
+    },
     layout: 'spread',
   }));
 }
 
 // ── Player area ──────────────────────────────────────────────────────────────
+// Top player: horizontal strip — name (left) | hand (centre, flex:1) | melds (right).
+// Side players: name + melds go in the adjacent corner cell; the narrow side column
+// holds only the face-down hand track.
 function renderArea(position, pIdx, s) {
-  const el = document.getElementById(`player-${position}`);
+  if (position === 'left' || position === 'right') {
+    renderSideArea(position, pIdx, s);
+    return;
+  }
+
+  const el = document.getElementById('player-top');
   if (!el) return;
   if (pIdx === undefined) { el.innerHTML = ''; return; }
 
   const p = s.players[pIdx];
-
   el.innerHTML = '';
-  el.className = `player-area player-${position}`;
+  el.className = 'player-area player-top';
 
-  // Name row
+  const windMap = { east:'東', south:'南', west:'西', north:'北' };
+
   const nameRow = document.createElement('div');
   nameRow.className = 'player-name';
-  const windMap = { east:'東', south:'南', west:'西', north:'北' };
   nameRow.innerHTML = `<span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</span><span class="seat-wind">${windMap[p.seatWind]}</span><span class="player-points" title="Session score">${p.points ?? 0}</span>`;
   el.appendChild(nameRow);
 
-  // Face-down concealed hand
   if (p.handCount > 0) {
     const backRow = document.createElement('div');
     backRow.className = 'player-hand-back';
@@ -406,83 +408,131 @@ function renderArea(position, pIdx, s) {
     el.appendChild(backRow);
   }
 
-  // Revealed tiles (flowers + melds). The top ('opposite') player lays flowers
-  // and melds on ONE shared row so a forming meld joins the existing row rather than
-  // adding a new one (which would grow the top cell and push the whole board down).
-  // Left/right keep them stacked in their fixed-width rows.
-  const tray = position === 'top' ? document.createElement('div') : el;
-  if (position === 'top') tray.className = 'player-tray';
-
-  // Flowers
+  // Melds inline (right of hand), flowers after
+  if (p.melds?.length) appendMelds(el, p.melds);
   if (p.flowers?.length) {
-    const row = document.createElement('div');
-    row.className = 'player-flowers';
-    p.flowers.forEach(f => row.appendChild(makeTile(f, { small: true })));
-    tray.appendChild(row);
+    const flowersRow = document.createElement('div');
+    flowersRow.className = 'player-flowers';
+    p.flowers.forEach(f => flowersRow.appendChild(makeTile(f, { small: true })));
+    el.appendChild(flowersRow);
+  }
+}
+
+function renderSideArea(position, pIdx, s) {
+  const cornerId     = position === 'left' ? 'corner-tl' : 'corner-tr';
+  const meldCornerId = position === 'left' ? 'corner-bl' : 'corner-br';
+  const cornerEl     = document.getElementById(cornerId);
+  const meldCornerEl = document.getElementById(meldCornerId);
+  const handEl       = document.getElementById(`player-${position}`);
+  if (!cornerEl || !handEl) return;
+
+  if (pIdx === undefined) {
+    cornerEl.innerHTML = '';
+    handEl.innerHTML = '';
+    if (meldCornerEl) meldCornerEl.innerHTML = '';
+    return;
   }
 
-  // Melds
-  if (p.melds?.length) {
-    const meldsEl = document.createElement('div');
-    meldsEl.className = 'player-melds';
-    p.melds.forEach(meld => {
-      const meldEl = document.createElement('div');
-      meldEl.className = 'meld';
-      const tiles = (meld.type === 'concealed-kong')
-        ? ['back', meld.tiles[1], meld.tiles[2], 'back']
-        : meld.tiles;
-      tiles.forEach(t => meldEl.appendChild(makeTile(t, { small: true })));
-      meldsEl.appendChild(meldEl);
+  const p = s.players[pIdx];
+  cornerEl.className     = 'player-area';
+  handEl.className       = `player-area player-${position}`;
+  cornerEl.innerHTML     = '';
+  handEl.innerHTML       = '';
+  if (meldCornerEl) meldCornerEl.innerHTML = '';
+
+  const windMap = { east:'東', south:'南', west:'西', north:'北' };
+
+  const nameRow = document.createElement('div');
+  nameRow.className = 'player-name';
+  nameRow.innerHTML = `<span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</span><span class="seat-wind">${windMap[p.seatWind]}</span><span class="player-points" title="Session score">${p.points ?? 0}</span>`;
+  cornerEl.appendChild(nameRow);
+
+  // Single continuous strip in the side column: flowers → hidden tiles → public melds.
+  // All tiles share .player-hand-back so the rotation CSS applies to every tile uniformly.
+  const strip = document.createElement('div');
+  strip.className = 'player-hand-back';
+
+  p.flowers?.forEach(f => strip.appendChild(makeTile(f, { small: true })));
+
+  for (let i = 0; i < (p.handCount ?? 0); i++) {
+    strip.appendChild(makeTile('back', { small: true }));
+  }
+
+  p.melds?.forEach(meld => {
+    const tiles = meld.type === 'concealed-kong'
+      ? ['back', meld.tiles[1], meld.tiles[2], 'back']
+      : meld.tiles;
+    tiles.forEach(t => {
+      const el = makeTile(t, { small: true });
+      el.classList.add('side-meld-tile');
+      strip.appendChild(el);
     });
-    tray.appendChild(meldsEl);
-  }
+  });
 
-  // Always attach the tray for the top player (even when empty) so its reserved-height
-  // row exists from the start — the first flower/meld then fills it without growing the
-  // top cell and pushing the board down.
-  if (position === 'top') el.appendChild(tray);
+  if (strip.childElementCount > 0) handEl.appendChild(strip);
+}
+
+function appendMelds(parent, melds) {
+  const meldsEl = document.createElement('div');
+  meldsEl.className = 'player-melds';
+  melds.forEach(meld => {
+    const meldEl = document.createElement('div');
+    meldEl.className = 'meld';
+    const tiles = (meld.type === 'concealed-kong')
+      ? ['back', meld.tiles[1], meld.tiles[2], 'back']
+      : meld.tiles;
+    tiles.forEach(t => meldEl.appendChild(makeTile(t, { small: true })));
+    meldsEl.appendChild(meldEl);
+  });
+  parent.appendChild(meldsEl);
 }
 
 // ── Discard pile ─────────────────────────────────────────────────────────────
 function renderDiscards(s) {
-  const el = document.getElementById('discard-pile');
-  el.innerHTML = '';
   lastDiscardEl = null;
-  s.discardPile.forEach((tile) => {
-    lastDiscardEl = el.appendChild(makeTile(tile, { small: true }));
+  const zoneNames = ['bottom', 'right', 'top', 'left'];
+  for (const z of zoneNames) {
+    const el = document.getElementById(`discard-${z}`);
+    if (el) el.innerHTML = '';
+  }
+  if (!s.discardPile) return;
+  const n = s.players.length;
+  s.discardPile.forEach(tile => {
+    const seat = tile.seat ?? 0;
+    const rel = (((seat - myIndex) % n) + n) % n;
+    const zone = document.getElementById(`discard-${zoneNames[rel]}`);
+    if (!zone) return;
+    lastDiscardEl = zone.appendChild(makeTile(tile, { small: true }));
   });
 }
 
-// ── Wall ─────────────────────────────────────────────────────────────────────
-// Each display slot represents 2 stacked tiles. Depletion goes right→top→left→bottom
-// matching the direction tiles are drawn in HK mahjong.
-const WALL_SLOTS_PER_SIDE = 18; // 144 tiles / 4 sides / 2 per slot
-
-function renderWall(s) {
-  let remaining = Math.floor((s.wallCount || 0) / 2);
-  for (const side of ['right', 'top', 'left', 'bottom']) {
-    const el = document.getElementById(`wall-${side}`);
-    if (!el) continue;
-    el.innerHTML = '';
-    const count = Math.min(remaining, WALL_SLOTS_PER_SIDE);
-    remaining = Math.max(0, remaining - WALL_SLOTS_PER_SIDE);
-    for (let i = 0; i < count; i++) {
-      const t = makeTile('back');
-      t.classList.add('xs');
-      el.appendChild(t);
-    }
-  }
-}
 
 // ── Action bar ───────────────────────────────────────────────────────────────
+// Build a claim button that shows the tiles forming the set above the label.
+// discardTile is highlighted with a gold ring so the player can see which tile
+// triggers the claim vs which came from their hand.
+function makeClaimBtn(label, className, tiles, discardTile) {
+  const btn = document.createElement('button');
+  btn.className = `action-btn ${className} claim-tile-btn`;
+  const tilesRow = document.createElement('div');
+  tilesRow.className = 'claim-btn-tiles';
+  tiles.forEach(t => {
+    const el = makeTile(t, { small: true, highlight: t === discardTile });
+    tilesRow.appendChild(el);
+  });
+  const labelEl = document.createElement('span');
+  labelEl.className = 'claim-btn-label';
+  labelEl.textContent = label;
+  btn.append(tilesRow, labelEl);
+  return btn;
+}
+
 function renderActions(s) {
-  const btnWin     = document.getElementById('btn-win');
-  const btnDiscard = document.getElementById('btn-discard');
+  const btnWin    = document.getElementById('btn-win');
   const selfPanel  = document.getElementById('self-panel');
   const claimPanel = document.getElementById('claim-panel');
 
   btnWin.classList.add('hidden');
-  btnDiscard.classList.add('hidden');
   selfPanel.innerHTML = '';
   claimPanel.innerHTML = '';
 
@@ -491,18 +541,6 @@ function renderActions(s) {
 
   // My discard turn
   if (s.phase === 'discard' && s.currentTurn === myIndex && me.hand) {
-    const heldFlower = me.hand.find(t => t.suit === 'flower');
-    if (heldFlower) {
-      // Must declare flower before doing anything else.
-      const btn = document.createElement('button');
-      btn.className = 'action-btn';
-      btn.textContent = '🌸 Declare Flower';
-      btn.onclick = () => socket.emit('playFlower');
-      selfPanel.appendChild(btn);
-      return;
-    }
-
-    if (selectedTileId !== null) btnDiscard.classList.remove('hidden');
 
     // Self-draw win check
     if (Mahjong.checkWin(me.hand, me.melds, s.ruleset)) btnWin.classList.remove('hidden');
@@ -543,53 +581,62 @@ function renderActions(s) {
         if (type === 'chow') {
           Mahjong.getChowOptions(me.hand, s.lastDiscard).forEach(opt => {
             const fromHand = opt.filter(t => t !== s.lastDiscard);
-            const btn = document.createElement('button');
-            btn.className = 'action-btn chow-btn';
-            btn.textContent = `Chow ${fromHand.map(tileLabel).join('+')}`;
+            const tiles = [...opt].sort((a, b) => a.value - b.value);
+            const btn = makeClaimBtn('Chow', 'chow-btn', tiles, s.lastDiscard);
             btn.onclick = () => {
               socket.emit('claim', { type: 'chow', tileIds: fromHand.map(t => t.id) });
               markClaimResponded(claimPanel);
             };
             claimPanel.appendChild(btn);
           });
+        } else if (type === 'pong') {
+          const matches = me.hand.filter(t => t.suit === s.lastDiscard.suit && t.value === s.lastDiscard.value).slice(0, 2);
+          const btn = makeClaimBtn('Pong', 'pong-btn', [s.lastDiscard, ...matches], s.lastDiscard);
+          btn.onclick = () => { socket.emit('claim', { type: 'pong' }); markClaimResponded(claimPanel); };
+          claimPanel.appendChild(btn);
+        } else if (type === 'kong') {
+          const matches = me.hand.filter(t => t.suit === s.lastDiscard.suit && t.value === s.lastDiscard.value).slice(0, 3);
+          const btn = makeClaimBtn('Kong', 'kong-btn', [s.lastDiscard, ...matches], s.lastDiscard);
+          btn.onclick = () => { socket.emit('claim', { type: 'kong' }); markClaimResponded(claimPanel); };
+          claimPanel.appendChild(btn);
         } else {
           const btn = document.createElement('button');
           btn.className = `action-btn ${type}-btn`;
           btn.textContent = type === 'win' ? '🏆 Win!' : type[0].toUpperCase() + type.slice(1);
-          btn.onclick = () => {
-            socket.emit('claim', { type });
-            markClaimResponded(claimPanel);
-          };
+          btn.onclick = () => { socket.emit('claim', { type }); markClaimResponded(claimPanel); };
           claimPanel.appendChild(btn);
         }
       });
     }
 
-    // Always show Pass
-    const passBtn = document.createElement('button');
-    passBtn.className = 'action-btn pass-btn';
-    passBtn.textContent = 'Pass';
-    passBtn.onclick = () => {
-      socket.emit('pass');
-      markClaimResponded(claimPanel);
-    };
-    claimPanel.appendChild(passBtn);
+    // Only show Pass when there are claim options — no actions means nothing to decline
+    if (claims.length > 0) {
+      const passBtn = document.createElement('button');
+      passBtn.className = 'action-btn pass-btn';
+      passBtn.textContent = 'Pass';
+      passBtn.onclick = () => {
+        socket.emit('pass');
+        markClaimResponded(claimPanel);
+      };
+      claimPanel.appendChild(passBtn);
+    }
   }
 
   // Robbing-the-kong window — anyone but the declarer may win on the added tile
   if (s.phase === 'rob' && s.robKong && s.robKong.seat !== myIndex && !claimResponded && me.hand) {
-    if (Mahjong.checkWin([...me.hand, s.robKong.tile], me.melds, s.ruleset)) {
+    const canRob = Mahjong.checkWin([...me.hand, s.robKong.tile], me.melds, s.ruleset);
+    if (canRob) {
       const btn = document.createElement('button');
       btn.className = 'action-btn win-btn';
       btn.textContent = '🏆 Rob!';
       btn.onclick = () => { socket.emit('claim', { type: 'win' }); markClaimResponded(claimPanel); };
       claimPanel.appendChild(btn);
+      const passBtn = document.createElement('button');
+      passBtn.className = 'action-btn pass-btn';
+      passBtn.textContent = 'Pass';
+      passBtn.onclick = () => { socket.emit('pass'); markClaimResponded(claimPanel); };
+      claimPanel.appendChild(passBtn);
     }
-    const passBtn = document.createElement('button');
-    passBtn.className = 'action-btn pass-btn';
-    passBtn.textContent = 'Pass';
-    passBtn.onclick = () => { socket.emit('pass'); markClaimResponded(claimPanel); };
-    claimPanel.appendChild(passBtn);
   }
 }
 
@@ -610,16 +657,27 @@ function markClaimResponded(claimPanel) {
 function positionToken(s) {
   const n = s.players.length;
   const rel = (((s.currentTurn - myIndex) % n) + n) % n;   // 0 me · 1 right · 2 top · 3 left
-  const center = document.getElementById('center');
-  if (!center) return;
-  const c = center.getBoundingClientRect();
-  const M = 33 + 14;   // inset from the pile-window edge: token-ring radius (33) + margin
-  const cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  const M = 33 + 14;   // token-ring radius (33) + margin
   let x, y;
-  if (rel === 0)      { x = cx;          y = c.bottom - M; }  // me → bottom edge, centred
-  else if (rel === 2) { x = cx;          y = c.top + M; }     // across → top edge, centred
-  else if (rel === 1) { x = c.right - M; y = cy; }            // right → right edge
-  else                { x = c.left + M;  y = cy; }            // left → left edge
+
+  if (rel === 0) {
+    // My turn: float in the green board area just above the action bar
+    const bar = document.getElementById('action-bar');
+    if (!bar) return;
+    const d = bar.getBoundingClientRect();
+    x = d.left + d.width / 2;
+    y = d.top - M;
+  } else {
+    // Opponent turns: sit just outside the center box toward that player
+    const center = document.getElementById('center');
+    if (!center) return;
+    const c = center.getBoundingClientRect();
+    const cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+    if (rel === 2)      { x = cx;          y = c.top - M; }     // across → above center
+    else if (rel === 1) { x = c.right + M; y = cy; }            // right → right of center
+    else                { x = c.left - M;  y = cy; }            // left → left of center
+  }
+
   token.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
 }
 
@@ -678,22 +736,6 @@ function sendClaim(action) {
   markClaimResponded();   // existing helper used by the claim panel buttons
 }
 
-// ── Tile selection & discard ─────────────────────────────────────────────────
-function handleTileClick(tileId) {
-  if (selectedTileId === tileId) {
-    discardSelected();
-  } else {
-    selectedTileId = tileId;
-    socket.emit('selectTile', { tileId });
-    render();
-  }
-}
-
-function discardSelected() {
-  if (selectedTileId == null) return;
-  socket.emit('discard', { tileId: selectedTileId });
-  selectedTileId = null;
-}
 
 // Win/claim button logic uses the shared rules engine (window.Mahjong, served
 // from mahjong.js) — see Mahjong.checkWin / getValidClaims / getChowOptions above.
@@ -706,9 +748,12 @@ function showActionBubble(seat, type, tiles) {
   const n = gameState.players.length;
   const posList = ['bottom', 'right', 'top', 'left'];
   const rel = (((seat - myIndex) % n) + n) % n;
-  // The local seat (rel 0) no longer has a #player-bottom cell — its hand lives in the
-  // #dock, so anchor our own action bubble there. Opponents still anchor to their seat.
-  const area = document.getElementById(`player-${posList[rel]}`) || document.getElementById('dock');
+  // Local seat: bubble over the dock. Side seats (rel 1=right, rel 3=left): bubble over
+  // the corner cell where the name badge lives. Top seat: over player-top.
+  const cornerMap = { 1: 'corner-tr', 3: 'corner-tl' };
+  const area = rel === 0 ? document.getElementById('dock')
+             : cornerMap[rel] ? document.getElementById(cornerMap[rel])
+             : document.getElementById(`player-${posList[rel]}`);
   const layer = document.getElementById('bubble-layer');
   if (!area || !layer) return;
 

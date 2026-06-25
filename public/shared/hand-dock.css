@@ -54,11 +54,15 @@
 
 /* State modifiers (work for <img>, CSS-back, and flower tiles alike). */
 .tile.clickable { cursor: pointer; }
-.tile[draggable="true"] { cursor: grab; }
-.tile[draggable="true"].clickable { cursor: pointer; }
-.tile.dragging { opacity: 0.35; }
-.tile.drop-left  { box-shadow: -3px 0 0 var(--gold, #f0c040), 2px 3px 0 var(--tile-card-shadow); }
-.tile.drop-right { box-shadow:  3px 0 0 var(--gold, #f0c040), 2px 3px 0 var(--tile-card-shadow); }
+.tile.can-drag { cursor: grab; }
+.tile.can-drag.clickable { cursor: pointer; }
+.drag-placeholder {
+  border: 2px dashed rgba(240, 192, 64, 0.5);
+  border-radius: 6px;
+  background: rgba(240, 192, 64, 0.07);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
 .tile.selected {
   transform: translateY(-12px);
   box-shadow: 0 14px 0 var(--tile-card-shadow), 0 0 0 2px #4caf50;
@@ -78,7 +82,7 @@
 
 .hand-dock {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 4px 12px 10px;
+  padding: 4px 12px 28px;
   background: linear-gradient(to top, rgba(8,10,12,0.94), rgba(8,10,12,0.66));
   box-shadow: 0 -4px 18px rgba(0,0,0,0.45);
   flex-shrink: 0; width: 100%;
@@ -97,24 +101,49 @@
 .hand-dock-id { font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .hand-dock-melds { display: flex; gap: 6px; }
 .hand-dock-flowers { display: flex; gap: 2px; }
-.hand-dock-controls { display: flex; gap: 8px; }
+.hand-dock-controls { display: flex; flex-direction: column; gap: 6px; }
 .hand-ctrl-btn {
   font-size: 0.76rem; padding: 4px 12px; border-radius: 7px; cursor: pointer;
   border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #e8e8e8;
 }
 .hand-ctrl-btn:hover { background: rgba(255,255,255,0.18); }
+.hand-ctrl-btn.active {
+  background: rgba(240,192,64,0.18);
+  border-color: rgba(240,192,64,0.5);
+  color: var(--gold, #f0c040);
+}
+.hand-ctrl-btn.active:hover { background: rgba(240,192,64,0.28); }
 
-/* The hand row: single line; lifted tiles must not be clipped, so the row keeps
-   top headroom and lets tiles overflow upward. */
+/* The hand row: fixed height pre-sized for the tallest lift (hover: 22px translate +
+   ~28px scale growth) so selecting / hovering a tile never causes the dock to reflow. */
 .hand-dock-row {
   display: flex; align-items: flex-end; justify-content: center;
-  gap: 0; padding-top: 28px; max-width: 100%; position: relative;
+  gap: 0; width: 100%; position: relative;
+  height: calc(var(--dock-tile-w) * 1.38 + 56px);
+  overflow: visible;
 }
 .hand-dock-row .tile {
   width: var(--dock-tile-w); height: calc(var(--dock-tile-w) * 1.38);
   margin: 0; transform-origin: bottom center;
 }
-.hand-dock-row .tile.just-drawn { margin-left: 22px; box-shadow: 0 0 0 2px var(--gold, #f0c040), 0 2px 8px rgba(0,0,0,0.35); }
+.hand-dock-row .tile.just-drawn {
+  margin-left: 22px;
+  box-shadow: 0 0 0 2px var(--gold, #f0c040), 0 2px 8px rgba(0,0,0,0.35);
+  overflow: visible; /* allow the ::before label to float above the tile */
+}
+.hand-dock-row .tile.just-drawn::before {
+  content: 'DRAW';
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--gold, #f0c040);
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* ── Lift + neighbours-spread hover (identical in 2D + 3D) ──
    The hovered tile rises and grows from its bottom edge (so it never clips at the

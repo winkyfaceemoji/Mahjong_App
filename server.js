@@ -323,7 +323,7 @@ function drawReplacement(room, playerIndex) {
   p.hand.push(tile);
   g.lastDraw = { seat: playerIndex, tile };
   g.drawnGapId = tile.id; // the kong replacement is a fresh draw — gap it on the right
-  if (p.isBot) drawFlowers(room, playerIndex);
+  drawFlowers(room, playerIndex);
   g.kongReplacement = playerIndex;
 }
 
@@ -504,7 +504,7 @@ function advanceTurn(room) {
   p.hand.push(drawn);
   g.lastDraw = { seat: g.currentTurn, tile: drawn };
   g.drawnGapId = drawn.id; // gap this freshly drawn tile on the right of the owner's hand
-  if (p.isBot) drawFlowers(room, g.currentTurn); // humans declare flowers manually via playFlower
+  drawFlowers(room, g.currentTurn);
   g.phase = 'discard';
   g.lastDiscard = null;
   broadcast(room);
@@ -778,6 +778,7 @@ function doDiscard(room, playerIndex, tileId) {
   const tile = p.hand.splice(idx, 1)[0];
   g.drawnGapId = null; // the player has discarded — nothing is "freshly drawn" now
   g.kongReplacement = null; // discarding ends any pending kong-replacement win
+  tile.seat = playerIndex; // track who discarded for per-player zone rendering
   g.discardPile.push(tile);
   g.lastDiscard = tile;
   g.lastDiscardPlayer = playerIndex;
@@ -1282,7 +1283,10 @@ io.on('connection', (socket) => {
     const { code, playerIndex } = socket.data || {};
     const room = rooms[code];
     if (!room || playerIndex === undefined || !room.players[playerIndex]) return;
-    room.players[playerIndex].handOrder = null;
+    const p = room.players[playerIndex];
+    // Save the sorted order explicitly so deal order remains the un-sorted default.
+    // Tiles not yet in handOrder (e.g. the just-drawn tile) fall to the end naturally.
+    p.handOrder = sortTiles(p.hand).map(t => t.id);
     if (room.game) broadcast(room);
   });
 

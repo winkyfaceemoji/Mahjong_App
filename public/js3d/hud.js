@@ -348,7 +348,7 @@ export function setStatus(text, cls = 'waiting') {
 }
 
 function updateWallAndWind(s) {
-  el.wallInfo.textContent = `Wall: ${s.wallCount}`;
+  el.wallInfo.textContent = `Draw Pile: ${s.wallCount}`;
   if (!s.roundWind) { el.roundWind.textContent = ''; return; }
   let txt = `${WIND_CN[s.roundWind]} ${WIND_EN[s.roundWind]} Round`;
   if (s.handNumber) txt += ` · Hand ${s.handNumber}`;

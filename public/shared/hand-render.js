@@ -38,7 +38,9 @@ export function makeTileEl(tile, { small = false, selected = false, clickable = 
 // (no innerHTML), so player names need no escaping.
 export function buildHandDock({
   player, drawnId = null, selectedId = null, canDiscard = false, isTurn = false,
-  onTileClick = null, onOrganize = null, onReorder = null, layout = 'compact',
+  onTileClick = null, onOrganize = null, onReorder = null, onDiscard = null,
+  dragToDiscard = true, onToggleDrag = null,
+  layout = 'compact',
 } = {}) {
   const dock = document.createElement('div');
   dock.className = 'hand-dock';
@@ -58,7 +60,11 @@ export function buildHandDock({
   const row = document.createElement('div');
   row.className = 'hand-dock-row';
   const hand = player.hand || [];
-  const ordered = drawnId != null
+  // Force the drawn tile to the visual far-right ONLY if the server already has it last
+  // (meaning it hasn't been explicitly sorted or dragged). Once the user sorts or drags,
+  // the server returns it at its intentional position — honour that instead.
+  const drawnIsServerLast = drawnId != null && hand.length > 0 && hand[hand.length - 1].id === drawnId;
+  const ordered = drawnIsServerLast
     ? [...hand.filter(t => t.id !== drawnId), ...hand.filter(t => t.id === drawnId)]
     : hand;
   ordered.forEach(tile => {
@@ -68,12 +74,15 @@ export function buildHandDock({
       onClick: (canDiscard && onTileClick) ? () => onTileClick(tile.id) : null,
     });
     el.dataset.tileId = String(tile.id);
-    if (tile.id === drawnId) el.classList.add('just-drawn');
-    if (onReorder) el.setAttribute('draggable', 'true');
+    if (tile.id === drawnId && drawnIsServerLast) el.classList.add('just-drawn');
+    if (onReorder) el.classList.add('can-drag');
+    if (!dragToDiscard && canDiscard && onDiscard) {
+      el.addEventListener('dblclick', (e) => { e.stopPropagation(); onDiscard(tile.id); });
+    }
     row.appendChild(el);
   });
   attachSeamlessHover(row);
-  if (onReorder) attachDragReorder(row, onReorder);
+  if (onReorder) attachDragReorder(row, { onReorder, onDiscard: dragToDiscard ? onDiscard : null });
 
   // 3D 'bare': just the hand-tile bar — no header at all.
   if (bare) { dock.appendChild(row); return dock; }
@@ -107,20 +116,34 @@ export function buildHandDock({
     });
   }
   let controlsEl = null;
-  if (onOrganize) {
+  if (onOrganize || onToggleDrag) {
     controlsEl = document.createElement('div'); controlsEl.className = 'hand-dock-controls';
-    controlsEl.appendChild(ctrlBtn('↕ Sort Hand', 'Auto-sort your hand', onOrganize));
+    if (onToggleDrag) {
+      const dragBtn = ctrlBtn(
+        dragToDiscard ? 'Drag to Discard' : 'Double Click to Discard',
+        dragToDiscard
+          ? 'Drag to discard is ON — drag a tile onto the center table to discard it. Click to switch to double-click mode.'
+          : 'Drag to discard is OFF — double-click a tile to discard it. Click to switch to drag mode.',
+        onToggleDrag
+      );
+      if (dragToDiscard) dragBtn.classList.add('active');
+      controlsEl.appendChild(dragBtn);
+    }
+    if (onOrganize) controlsEl.appendChild(ctrlBtn('↕ Sort Hand', 'Auto-sort your hand', onOrganize));
   }
 
   if (spread) {
-    // 3-zone body: [flowers+melds | centred hand | controls]. The side cluster is always
-    // present (even empty) so the hand lands in the centre column and stays centred.
+    // 3-zone body: [flowers left | hand centre | melds+controls right].
+    // Col 1 flowers and col 3 melds flank the hand with border separators for visual clarity.
     const body = document.createElement('div'); body.className = 'hand-dock-body';
     const side = document.createElement('div'); side.className = 'hand-dock-side';
     if (flowersEl) side.appendChild(flowersEl);
-    if (meldsEl) side.appendChild(meldsEl);
-    body.append(side, row);
-    if (controlsEl) body.appendChild(controlsEl);
+    const centerGroup = document.createElement('div'); centerGroup.className = 'hand-center-group';
+    centerGroup.appendChild(row);
+    const rightGroup = document.createElement('div'); rightGroup.className = 'hand-dock-right';
+    if (meldsEl) rightGroup.appendChild(meldsEl);
+    if (controlsEl) rightGroup.appendChild(controlsEl);
+    body.append(side, centerGroup, rightGroup);
     dock.append(header, body);
   } else {
     // Compact: identity + flowers + melds + controls share the header row above the hand.
@@ -157,6 +180,7 @@ function attachSeamlessHover(row) {
     return best;
   };
   row.addEventListener('pointermove', (e) => {
+    if (row.classList.contains('row-dragging')) return; // suppress hover during drag
     const t = pick(e.clientX);
     if (t === last) return;
     if (last) last.classList.remove('is-hover');
@@ -169,53 +193,110 @@ function attachSeamlessHover(row) {
   });
 }
 
-function attachDragReorder(row, onReorder) {
-  let dragSrcId = null;
-
-  row.addEventListener('dragstart', e => {
+function attachDragReorder(row, { onReorder, onDiscard } = {}) {
+  row.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
     const tile = e.target.closest('.tile[data-tile-id]');
     if (!tile) return;
-    dragSrcId = Number(tile.dataset.tileId);
-    e.dataTransfer.effectAllowed = 'move';
-    tile.classList.add('dragging');
-    for (const t of row.querySelectorAll('.tile.is-hover')) t.classList.remove('is-hover');
-  });
 
-  row.addEventListener('dragover', e => {
-    const target = e.target.closest('.tile[data-tile-id]');
-    if (!target) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    for (const t of row.querySelectorAll('.tile')) t.classList.remove('drop-left', 'drop-right');
-    const r = target.getBoundingClientRect();
-    target.classList.add(e.clientX < r.left + r.width / 2 ? 'drop-left' : 'drop-right');
-  });
+    const dragId = Number(tile.dataset.tileId);
+    const rect = tile.getBoundingClientRect();
+    const offX = e.clientX - rect.left;
+    const offY = e.clientY - rect.top;
 
-  row.addEventListener('dragleave', e => {
-    if (!row.contains(e.relatedTarget))
-      for (const t of row.querySelectorAll('.tile')) t.classList.remove('drop-left', 'drop-right');
-  });
+    let isDragging = false;
+    let placeholder = null;
 
-  row.addEventListener('drop', e => {
-    e.preventDefault();
-    const target = e.target.closest('.tile[data-tile-id]');
-    if (!target || dragSrcId == null) return;
-    const tgtId = Number(target.dataset.tileId);
-    if (tgtId === dragSrcId) return;
-    const tiles = [...row.querySelectorAll('.tile[data-tile-id]')];
-    const ids = tiles.map(t => Number(t.dataset.tileId));
-    const srcIdx = ids.indexOf(dragSrcId);
-    ids.splice(srcIdx, 1);
-    const newTgtIdx = ids.indexOf(tgtId);
-    const r = target.getBoundingClientRect();
-    ids.splice(e.clientX < r.left + r.width / 2 ? newTgtIdx : newTgtIdx + 1, 0, dragSrcId);
-    onReorder(ids);
-  });
+    // Returns all tile elements in the row EXCEPT the dragged tile
+    function otherTiles() {
+      return [...row.querySelectorAll('.tile[data-tile-id]')]
+        .filter(t => Number(t.dataset.tileId) !== dragId);
+    }
 
-  row.addEventListener('dragend', () => {
-    dragSrcId = null;
-    for (const t of row.querySelectorAll('.tile'))
-      t.classList.remove('dragging', 'drop-left', 'drop-right');
+    // Move the placeholder (the visible gap) to the correct insertion slot
+    function movePlaceholder(cx) {
+      if (!placeholder) return;
+      let insertBefore = null;
+      for (const t of otherTiles()) {
+        const r = t.getBoundingClientRect();
+        if (cx < r.left + r.width / 2) { insertBefore = t; break; }
+      }
+      if (insertBefore) row.insertBefore(placeholder, insertBefore);
+      else              row.appendChild(placeholder);
+    }
+
+    function onMove(e2) {
+      const dx = e2.clientX - e.clientX, dy = e2.clientY - e.clientY;
+      if (!isDragging) {
+        if (dx * dx + dy * dy < 25) return;
+        isDragging = true;
+
+        // Placeholder holds the tile's gap while it floats
+        placeholder = document.createElement('div');
+        placeholder.className = 'drag-placeholder';
+        Object.assign(placeholder.style, {
+          width: rect.width + 'px', height: rect.height + 'px',
+          display: 'inline-block', flexShrink: '0', pointerEvents: 'none',
+        });
+        row.insertBefore(placeholder, tile);
+        row.classList.add('row-dragging');
+
+        // Lift the actual tile — no ghost clone
+        Object.assign(tile.style, {
+          position: 'fixed',
+          left: rect.left + 'px', top: rect.top + 'px',
+          width: rect.width + 'px', height: rect.height + 'px',
+          margin: '0', zIndex: '9999', pointerEvents: 'none',
+          transform: 'rotate(5deg) scale(1.12)',
+          boxShadow: '4px 12px 20px rgba(0,0,0,0.65)',
+          transition: 'none', opacity: '1',
+        });
+
+        for (const t of row.querySelectorAll('.tile.is-hover')) t.classList.remove('is-hover');
+      }
+
+      tile.style.left = (e2.clientX - offX) + 'px';
+      tile.style.top  = (e2.clientY - offY) + 'px';
+
+      const under = document.elementFromPoint(e2.clientX, e2.clientY);
+      const overCenter = !!under?.closest('#center');
+      document.getElementById('center')?.classList.toggle('drag-over', overCenter);
+
+      if (!overCenter && onReorder) movePlaceholder(e2.clientX);
+    }
+
+    function onUp(e2) {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      if (!isDragging) return;
+
+      tile.addEventListener('click', ev => ev.stopPropagation(), { once: true, capture: true });
+
+      const under = document.elementFromPoint(e2.clientX, e2.clientY);
+      const overCenter = !!under?.closest('#center');
+      document.getElementById('center')?.classList.remove('drag-over');
+
+      // Read the intended order from DOM before we clean up
+      const finalIds = [];
+      for (const child of [...row.children]) {
+        if (child === tile)        continue;          // dragged tile — represented by placeholder
+        if (child === placeholder) finalIds.push(dragId);
+        else if (child.dataset?.tileId) finalIds.push(Number(child.dataset.tileId));
+      }
+
+      // Restore: slot the tile back where the placeholder sits, then remove placeholder
+      row.classList.remove('row-dragging');
+      row.insertBefore(tile, placeholder);
+      tile.removeAttribute('style');
+      placeholder.remove();
+      placeholder = null;
+
+      if (overCenter && onDiscard) { onDiscard(dragId); return; }
+      if (onReorder && finalIds.length) onReorder(finalIds);
+    }
+
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
   });
 }
 
