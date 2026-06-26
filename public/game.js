@@ -395,10 +395,10 @@ const _nameCfg = [
 function renderNameLabels(atPos, s) {
   const OFFSET = 10;
 
-  // Bottom player: fixed label positioned 10px above the action-bar
+  // Bottom player: fixed label positioned 10px above the hand dock
   const nameBar = document.getElementById('player-name-bar');
-  const actionBar = document.getElementById('action-bar');
-  if (nameBar && actionBar) {
+  const dock = document.getElementById('dock');
+  if (nameBar && dock) {
     nameBar.innerHTML = '';
     const pIdx = atPos.bottom;
     if (pIdx !== undefined) {
@@ -414,7 +414,7 @@ function renderNameLabels(atPos, s) {
         pts.textContent = p.points ?? 0;
         nameBar.append(name, wind, pts);
         nameBar.style.display = 'flex';
-        const r = actionBar.getBoundingClientRect();
+        const r = dock.getBoundingClientRect();
         nameBar.style.top  = (r.top - OFFSET) + 'px';
         nameBar.style.left = (r.left + r.width / 2) + 'px';
         nameBar.style.transform = 'translate(-50%, -100%)';
@@ -490,6 +490,14 @@ function renderArea(position, pIdx, s) {
   el.innerHTML = '';
   el.className = 'player-area player-top';
 
+  // Flowers on the left, hand in the middle, melds on the right
+  if (p.flowers?.length) {
+    const flowersRow = document.createElement('div');
+    flowersRow.className = 'player-flowers';
+    p.flowers.forEach(f => flowersRow.appendChild(makeTile(f, { small: true })));
+    el.appendChild(flowersRow);
+  }
+
   if (p.handCount > 0) {
     const backRow = document.createElement('div');
     backRow.className = 'player-hand-back';
@@ -497,14 +505,7 @@ function renderArea(position, pIdx, s) {
     el.appendChild(backRow);
   }
 
-  // Melds inline (right of hand), flowers after
   if (p.melds?.length) appendMelds(el, p.melds);
-  if (p.flowers?.length) {
-    const flowersRow = document.createElement('div');
-    flowersRow.className = 'player-flowers';
-    p.flowers.forEach(f => flowersRow.appendChild(makeTile(f, { small: true })));
-    el.appendChild(flowersRow);
-  }
 }
 
 function renderSideArea(position, pIdx, s) {
@@ -525,29 +526,21 @@ function renderSideArea(position, pIdx, s) {
   cornerEl.innerHTML = '';
   handEl.innerHTML   = '';
 
-  // Single continuous strip in the side column: flowers → hidden tiles → public melds.
-  // All tiles share .player-hand-back so the rotation CSS applies to every tile uniformly.
-  const strip = document.createElement('div');
-  strip.className = 'player-hand-back';
-
-  p.flowers?.forEach(f => strip.appendChild(makeTile(f, { small: true })));
-
-  for (let i = 0; i < (p.handCount ?? 0); i++) {
-    strip.appendChild(makeTile('back', { small: true }));
+  if (p.flowers?.length) {
+    const flowersEl = document.createElement('div');
+    flowersEl.className = 'player-flowers';
+    p.flowers.forEach(f => flowersEl.appendChild(makeTile(f, { small: true })));
+    handEl.appendChild(flowersEl);
   }
 
-  p.melds?.forEach(meld => {
-    const tiles = meld.type === 'concealed-kong'
-      ? ['back', meld.tiles[1], meld.tiles[2], 'back']
-      : meld.tiles;
-    tiles.forEach(t => {
-      const el = makeTile(t, { small: true });
-      el.classList.add('side-meld-tile');
-      strip.appendChild(el);
-    });
-  });
+  if ((p.handCount ?? 0) > 0) {
+    const strip = document.createElement('div');
+    strip.className = 'player-hand-back';
+    for (let i = 0; i < p.handCount; i++) strip.appendChild(makeTile('back', { small: true }));
+    handEl.appendChild(strip);
+  }
 
-  if (strip.childElementCount > 0) handEl.appendChild(strip);
+  if (p.melds?.length) appendMelds(handEl, p.melds);
 }
 
 function appendMelds(parent, melds) {
@@ -775,8 +768,12 @@ function positionToken(s) {
 
   let x, y;
   if (rel === 0) {
-    // Bottom: puck above name bar (toward center)
-    x = r.left + r.width / 2;
+    // Bottom: center puck+buttons as a group above the name bar.
+    // Shift puck left by half the buttons width so the whole group is centered.
+    const centerX = r.left + r.width / 2;
+    const actionBar = document.getElementById('action-bar');
+    const btnsWidth = actionBar?.offsetWidth ?? 0;
+    x = btnsWidth > 0 ? centerX - 4 - btnsWidth / 2 : centerX;
     y = r.top - R - GAP;
   } else if (rel === 1) {
     // Right player: puck to the left of label (toward center)
@@ -793,6 +790,13 @@ function positionToken(s) {
   }
 
   token.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+
+  const actionBar = document.getElementById('action-bar');
+  if (actionBar) {
+    actionBar.style.left      = (Math.round(x) + R + 8) + 'px';
+    actionBar.style.top       = Math.round(y) + 'px';
+    actionBar.style.transform = 'translateY(-50%)';
+  }
 }
 
 function updateTimer(s) { driveIndicators(s); }
