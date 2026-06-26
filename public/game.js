@@ -69,7 +69,14 @@ function init() {
   document.getElementById('btn-vote-end').addEventListener('click', toggleEndVote);
   document.getElementById('btn-lobby').addEventListener('click', () => socket.emit('returnToLobby'));
   MahjongChat.initChat(socket, { glyph: tileGlyph, onAction: e => showActionBubble(e.seat, e.type, e.tiles) });
+  socket.on('chatMessage', entry => {
+    if (!gameState || myIndex == null) return;
+    const seat = gameState.players.findIndex(p => p.name === entry.name);
+    if (seat !== -1) showChatMsg(seat, entry.text);
+  });
 }
+
+window.addEventListener('resize', () => { if (gameState) render(); });
 
 if (document.readyState === 'loading') {
   window.addEventListener('DOMContentLoaded', init);
@@ -187,6 +194,8 @@ function render() {
   renderArea('right', atPos.right, s);
   renderArea('top',   atPos.top,   s);
   renderArea('left',  atPos.left,  s);
+  renderNameLabels(atPos, s);
+  positionChatMsgDivs();
 
   renderDiscards(s);
   renderActions(s);
@@ -376,6 +385,93 @@ function renderDock(pIdx, s) {
   }));
 }
 
+// ── Player name labels — fixed divs positioned 10px from each player-area div ──
+const _nameWindMap = { east:'東', south:'南', west:'西', north:'北' };
+const _nameCfg = [
+  { pos: 'top',   areaId: 'player-top',   labelId: 'label-top' },
+  { pos: 'left',  areaId: 'player-left',  labelId: 'label-left' },
+  { pos: 'right', areaId: 'player-right', labelId: 'label-right' },
+];
+function renderNameLabels(atPos, s) {
+  const OFFSET = 10;
+
+  // Bottom player: fixed label positioned 10px above the action-bar
+  const nameBar = document.getElementById('player-name-bar');
+  const actionBar = document.getElementById('action-bar');
+  if (nameBar && actionBar) {
+    nameBar.innerHTML = '';
+    const pIdx = atPos.bottom;
+    if (pIdx !== undefined) {
+      const p = s.players[pIdx];
+      if (p) {
+        const name = document.createElement('span');
+        name.textContent = (p.isBot ? '🤖 ' : '') + p.name;
+        const wind = document.createElement('span');
+        wind.className = 'seat-wind';
+        wind.textContent = _nameWindMap[p.seatWind] || '';
+        const pts = document.createElement('span');
+        pts.className = 'player-points';
+        pts.textContent = p.points ?? 0;
+        nameBar.append(name, wind, pts);
+        nameBar.style.display = 'flex';
+        const r = actionBar.getBoundingClientRect();
+        nameBar.style.top  = (r.top - OFFSET) + 'px';
+        nameBar.style.left = (r.left + r.width / 2) + 'px';
+        nameBar.style.transform = 'translate(-50%, -100%)';
+      } else {
+        nameBar.style.display = 'none';
+      }
+    } else {
+      nameBar.style.display = 'none';
+    }
+  }
+
+  // Top / left / right: fixed-position labels 10px from the player-area div
+  for (const { pos, areaId, labelId } of _nameCfg) {
+    const label = document.getElementById(labelId);
+    const area  = document.getElementById(areaId);
+    if (!label || !area) continue;
+    const pIdx = atPos[pos];
+    if (pIdx === undefined) { label.style.display = 'none'; continue; }
+    const p = s.players[pIdx];
+    if (!p) { label.style.display = 'none'; continue; }
+
+    label.innerHTML = '';
+    const name = document.createElement('span');
+    name.textContent = (p.isBot ? '🤖 ' : '') + p.name;
+    const wind = document.createElement('span');
+    wind.className = 'seat-wind';
+    wind.textContent = _nameWindMap[p.seatWind] || '';
+    const pts = document.createElement('span');
+    pts.className = 'player-points';
+    pts.textContent = p.points ?? 0;
+    label.append(name, wind, pts);
+    label.style.display = 'flex';
+
+    const r = area.getBoundingClientRect();
+    label.style.top = ''; label.style.left = ''; label.style.bottom = ''; label.style.right = '';
+    if (pos === 'top') {
+      label.style.top  = (r.bottom + OFFSET) + 'px';
+      label.style.left = (r.left + r.width / 2) + 'px';
+      label.style.transform = 'translateX(-50%)';
+    } else if (pos === 'left') {
+      // CSS applies rotate(90deg); clear inline so CSS takes over
+      label.style.transform = '';
+      const W = label.offsetWidth, H = label.offsetHeight;
+      // After 90° rotation, visual left edge = cx - H/2 → place cx at r.right + OFFSET + H/2
+      label.style.left = (r.right + OFFSET - W / 2 + H / 2) + 'px';
+      label.style.top  = (r.top + r.height / 2 - H / 2) + 'px';
+    } else if (pos === 'right') {
+      // CSS applies rotate(-90deg); clear inline so CSS takes over
+      label.style.transform = '';
+      const W = label.offsetWidth, H = label.offsetHeight;
+      // After -90° rotation, visual right edge = cx + H/2 → place cx at r.left - OFFSET - H/2
+      label.style.left = (r.left - OFFSET - W / 2 - H / 2) + 'px';
+      label.style.top  = (r.top + r.height / 2 - H / 2) + 'px';
+    }
+  }
+}
+
 // ── Player area ──────────────────────────────────────────────────────────────
 // Top player: horizontal strip — name (left) | hand (centre, flex:1) | melds (right).
 // Side players: name + melds go in the adjacent corner cell; the narrow side column
@@ -393,13 +489,6 @@ function renderArea(position, pIdx, s) {
   const p = s.players[pIdx];
   el.innerHTML = '';
   el.className = 'player-area player-top';
-
-  const windMap = { east:'東', south:'南', west:'西', north:'北' };
-
-  const nameRow = document.createElement('div');
-  nameRow.className = 'player-name';
-  nameRow.innerHTML = `<span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</span><span class="seat-wind">${windMap[p.seatWind]}</span><span class="player-points" title="Session score">${p.points ?? 0}</span>`;
-  el.appendChild(nameRow);
 
   if (p.handCount > 0) {
     const backRow = document.createElement('div');
@@ -419,33 +508,22 @@ function renderArea(position, pIdx, s) {
 }
 
 function renderSideArea(position, pIdx, s) {
-  const cornerId     = position === 'left' ? 'corner-tl' : 'corner-tr';
-  const meldCornerId = position === 'left' ? 'corner-bl' : 'corner-br';
-  const cornerEl     = document.getElementById(cornerId);
-  const meldCornerEl = document.getElementById(meldCornerId);
-  const handEl       = document.getElementById(`player-${position}`);
+  const cornerId = position === 'left' ? 'corner-tl' : 'corner-tr';
+  const cornerEl = document.getElementById(cornerId);
+  const handEl   = document.getElementById(`player-${position}`);
   if (!cornerEl || !handEl) return;
 
   if (pIdx === undefined) {
     cornerEl.innerHTML = '';
     handEl.innerHTML = '';
-    if (meldCornerEl) meldCornerEl.innerHTML = '';
     return;
   }
 
   const p = s.players[pIdx];
-  cornerEl.className     = 'player-area';
-  handEl.className       = `player-area player-${position}`;
-  cornerEl.innerHTML     = '';
-  handEl.innerHTML       = '';
-  if (meldCornerEl) meldCornerEl.innerHTML = '';
-
-  const windMap = { east:'東', south:'南', west:'西', north:'北' };
-
-  const nameRow = document.createElement('div');
-  nameRow.className = 'player-name';
-  nameRow.innerHTML = `<span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</span><span class="seat-wind">${windMap[p.seatWind]}</span><span class="player-points" title="Session score">${p.points ?? 0}</span>`;
-  cornerEl.appendChild(nameRow);
+  cornerEl.className = 'player-area';
+  handEl.className   = `player-area player-${position}`;
+  cornerEl.innerHTML = '';
+  handEl.innerHTML   = '';
 
   // Single continuous strip in the side column: flowers → hidden tiles → public melds.
   // All tiles share .player-hand-back so the rotation CSS applies to every tile uniformly.
@@ -649,33 +727,69 @@ function markClaimResponded(claimPanel) {
 }
 
 // ── Indicators (token glide + discard reveal + claim halo) ───────────────────
-// Place the turn-token inside the discard-pile window (#center), at the midpoint of the
-// edge nearest the active player: the bottom edge for me, the top edge for the player
-// across (both centred on the screen's width), and the left/right edges for the side
-// players. So every token sits over the felt-dark pile area and the near/across ones are
-// dead-centre — fully symmetric. 2D only; the 3D client draws its own in-scene puck.
+// Place the turn-token just outside the center-facing edge of the active player's name
+// label. "Center-facing" means: above the bottom label, below the top label, right of
+// the left label, left of the right label. Uses the label's live getBoundingClientRect
+// so it works with the fixed-position labels regardless of window size.
 function positionToken(s) {
   const n = s.players.length;
-  const rel = (((s.currentTurn - myIndex) % n) + n) % n;   // 0 me · 1 right · 2 top · 3 left
-  const M = 33 + 14;   // token-ring radius (33) + margin
-  let x, y;
+  if (myIndex == null) return;
 
-  if (rel === 0) {
-    // My turn: float in the green board area just above the action bar
-    const bar = document.getElementById('action-bar');
-    if (!bar) return;
-    const d = bar.getBoundingClientRect();
-    x = d.left + d.width / 2;
-    y = d.top - M;
+  let rel;
+  if (s.phase === 'claim' || s.phase === 'rob') {
+    // Only divert the puck to the local player if they actually have a decision to make
+    // and haven't responded yet. Otherwise keep it on the next player in natural rotation.
+    let hasDecision = false;
+    if (!claimResponded) {
+      const me = s.players[myIndex];
+      if (me?.hand) {
+        if (s.phase === 'rob' && s.robKong) {
+          hasDecision = s.robKong.seat !== myIndex
+            && Mahjong.checkWin([...me.hand, s.robKong.tile], me.melds, s.ruleset);
+        } else {
+          const lc = localClaim(s, myIndex, Mahjong.getValidClaims, Mahjong.getChowOptions);
+          hasDecision = !!(lc.action || lc.ambiguous);
+        }
+      }
+    }
+    if (hasDecision) {
+      rel = 0;
+    } else {
+      const nextSeat = s.lastDiscardPlayer != null
+        ? (s.lastDiscardPlayer + 1) % n
+        : s.currentTurn;
+      rel = (((nextSeat - myIndex) % n) + n) % n;
+    }
   } else {
-    // Opponent turns: sit just outside the center box toward that player
-    const center = document.getElementById('center');
-    if (!center) return;
-    const c = center.getBoundingClientRect();
-    const cx = c.left + c.width / 2, cy = c.top + c.height / 2;
-    if (rel === 2)      { x = cx;          y = c.top - M; }     // across → above center
-    else if (rel === 1) { x = c.right + M; y = cy; }            // right → right of center
-    else                { x = c.left - M;  y = cy; }            // left → left of center
+    rel = (((s.currentTurn - myIndex) % n) + n) % n;
+  }
+
+  const R = 33; // puck ring radius
+  const GAP = 6;
+
+  const labelIds = ['player-name-bar', 'label-right', 'label-top', 'label-left'];
+  const label = document.getElementById(labelIds[rel]);
+  if (!label) return;
+  const r = label.getBoundingClientRect();
+  if (!r.width && !r.height) return; // label not rendered yet
+
+  let x, y;
+  if (rel === 0) {
+    // Bottom: puck above name bar (toward center)
+    x = r.left + r.width / 2;
+    y = r.top - R - GAP;
+  } else if (rel === 1) {
+    // Right player: puck to the left of label (toward center)
+    x = r.left - R - GAP;
+    y = r.top + r.height / 2;
+  } else if (rel === 2) {
+    // Top player: puck below label (toward center)
+    x = r.left + r.width / 2;
+    y = r.bottom + R + GAP;
+  } else {
+    // Left player: puck to the right of label (toward center)
+    x = r.right + R + GAP;
+    y = r.top + r.height / 2;
   }
 
   token.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
@@ -686,12 +800,12 @@ function updateTimer(s) { driveIndicators(s); }
 function driveIndicators(s) {
   mountIndicators();
 
-  // Token: glide to the active seat; dormant during a reaction window (claim/rob).
+  // Token: glide to the active seat (or local player during a claim/rob window).
   positionToken(s);
-  token.setIdle(s.phase === 'claim' || s.phase === 'rob');
+
   if (tokenTick) { clearInterval(tokenTick); tokenTick = null; }
   const clock = liveClock(s);
-  if (clock && clock.kind === 'turn') {
+  if (clock) {
     const tick = () => {
       const left = Math.max(0, clock.deadline - Date.now());
       const frac = timerFraction(left, clock.totalMs);
@@ -750,9 +864,10 @@ function showActionBubble(seat, type, tiles) {
   const rel = (((seat - myIndex) % n) + n) % n;
   // Local seat: bubble over the dock. Side seats (rel 1=right, rel 3=left): bubble over
   // the corner cell where the name badge lives. Top seat: over player-top.
-  const cornerMap = { 1: 'corner-tr', 3: 'corner-tl' };
+
+  const nameLabelMap = { 1: 'label-right', 3: 'label-left' };
   const area = rel === 0 ? document.getElementById('dock')
-             : cornerMap[rel] ? document.getElementById(cornerMap[rel])
+             : nameLabelMap[rel] ? document.getElementById(nameLabelMap[rel])
              : document.getElementById(`player-${posList[rel]}`);
   const layer = document.getElementById('bubble-layer');
   if (!area || !layer) return;
@@ -762,8 +877,78 @@ function showActionBubble(seat, type, tiles) {
   bubble.className = 'action-bubble';
   const glyphs = (tiles || []).map(tileGlyph).join('');
   bubble.textContent = `${MahjongChat.ACTION_LABELS[type] || type} ${glyphs}`;
-  bubble.style.left = (r.left + r.width / 2) + 'px';
-  bubble.style.top = (r.top + 8) + 'px';
+  if (rel === 1) {
+    // Right player: anchor to inner (left) edge of label strip, vertically centered
+    bubble.style.left = r.left + 'px';
+    bubble.style.top  = (r.top + r.height / 2) + 'px';
+  } else if (rel === 3) {
+    // Left player: anchor to inner (right) edge of label strip, vertically centered
+    bubble.style.left = r.right + 'px';
+    bubble.style.top  = (r.top + r.height / 2) + 'px';
+  } else {
+    bubble.style.left = (r.left + r.width / 2) + 'px';
+    bubble.style.top  = (r.top + 8) + 'px';
+  }
   layer.appendChild(bubble);
   setTimeout(() => bubble.remove(), 2500);
+}
+
+// ── Per-player chat message divs ─────────────────────────────────────────────
+const _chatMsgLabelIds = ['player-name-bar', 'label-right', 'label-top', 'label-left'];
+const _chatMsgDivIds   = ['chat-msg-bottom', 'chat-msg-right', 'chat-msg-top', 'chat-msg-left'];
+const _chatMsgTimers   = {};
+
+// Called from render() to keep chat divs anchored to their name labels.
+function positionChatMsgDivs() {
+  const GAP = 8;
+  for (let rel = 0; rel < 4; rel++) {
+    const div   = document.getElementById(_chatMsgDivIds[rel]);
+    const label = document.getElementById(_chatMsgLabelIds[rel]);
+    if (!div || !label) continue;
+    const r = label.getBoundingClientRect();
+    if (!r.width && !r.height) continue;
+
+    if (rel === 0) {
+      // Bottom: sits directly on top of the name bar (no gap — bottom of chat div = top of label)
+      div.style.left      = (r.left + r.width / 2) + 'px';
+      div.style.top       = r.top + 'px';
+      div.style.transform = 'translate(-50%, -100%)';
+    } else if (rel === 1) {
+      // Right player: push message to the left of the rotated label strip, vertically centered.
+      div.style.left      = r.left + 'px';
+      div.style.top       = (r.top + r.height / 2) + 'px';
+      div.style.transform = 'translate(-100%, -50%)';
+    } else if (rel === 2) {
+      // Top: above the label in screen space (bleeds toward player-top tiles)
+      div.style.left      = (r.left + r.width / 2) + 'px';
+      div.style.top       = (r.top - GAP) + 'px';
+      div.style.transform = 'translate(-50%, -100%)';
+    } else {
+      // Left player: push message to the right of the rotated label strip, vertically centered.
+      div.style.left      = r.right + 'px';
+      div.style.top       = (r.top + r.height / 2) + 'px';
+      div.style.transform = 'translate(0, -50%)';
+    }
+  }
+}
+
+function showChatMsg(seat, text) {
+  if (!gameState || myIndex == null) return;
+  const n = gameState.players.length;
+  const rel = (((seat - myIndex) % n) + n) % n;
+  const key = _chatMsgDivIds[rel];
+  const div = document.getElementById(key);
+  if (!div) return;
+
+  if (_chatMsgTimers[key]) { clearTimeout(_chatMsgTimers[key]); delete _chatMsgTimers[key]; }
+
+  div.textContent = text;
+  div.style.display = 'block';
+  positionChatMsgDivs();
+
+  _chatMsgTimers[key] = setTimeout(() => {
+    div.style.display = 'none';
+    div.textContent = '';
+    delete _chatMsgTimers[key];
+  }, 5000);
 }

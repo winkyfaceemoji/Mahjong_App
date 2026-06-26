@@ -21,31 +21,44 @@
     <div id="corner-tr"></div>
 
     <div id="player-left" class="player-area"></div>
-    <div id="center">
-      <div id="center-info">
-        <span id="round-wind"></span>
-        <span id="wall-info">Draw Pile: --</span>
+    <div id="board-ring">
+      <div id="center">
+        <div id="center-info">
+          <span id="round-wind"></span>
+          <span id="wall-info">Draw Pile: --</span>
+        </div>
+        <div id="discard-top"    class="discard-zone dz-top"></div>
+        <div id="discard-right"  class="discard-zone dz-right"></div>
+        <div id="discard-bottom" class="discard-zone dz-bottom"></div>
+        <div id="discard-left"   class="discard-zone dz-left"></div>
       </div>
-      <div id="discard-top"    class="discard-zone dz-top"></div>
-      <div id="discard-right"  class="discard-zone dz-right"></div>
-      <div id="discard-bottom" class="discard-zone dz-bottom"></div>
-      <div id="discard-left"   class="discard-zone dz-left"></div>
     </div>
     <div id="player-right" class="player-area"></div>
 
     <div id="corner-bl"></div>
-    <div id="corner-br"></div>
-  </div>
-
-  <div id="action-bar">
-<div id="action-buttons">
-      <button id="btn-win" class="action-btn win-btn hidden">🏆 Win!</button>
-      <div id="self-panel" style="display:contents"></div>
-      <div id="claim-panel" style="display:contents"></div>
+    <div id="action-bar">
+      <div id="action-buttons">
+        <button id="btn-win" class="action-btn win-btn hidden">🏆 Win!</button>
+        <div id="self-panel" style="display:contents"></div>
+        <div id="claim-panel" style="display:contents"></div>
+      </div>
     </div>
+    <div id="corner-br"></div>
+
   </div>
   <div id="dock"></div>
 </div>
+
+<div id="label-top"    class="player-name-label"></div>
+<div id="label-bottom" class="player-name-label"></div>
+<div id="label-left"   class="player-name-label"></div>
+<div id="label-right"  class="player-name-label"></div>
+<div id="player-name-bar" class="player-name-label"></div>
+
+<div id="chat-msg-bottom" class="player-chat-msg"></div>
+<div id="chat-msg-top"    class="player-chat-msg"></div>
+<div id="chat-msg-left"   class="player-chat-msg"></div>
+<div id="chat-msg-right"  class="player-chat-msg"></div>
 
 <!-- Floating layer for action bubbles over seats (never cleared by render) -->
 <div id="bubble-layer"></div>

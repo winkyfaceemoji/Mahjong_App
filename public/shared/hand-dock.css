@@ -82,7 +82,7 @@
 
 .hand-dock {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 4px 12px 28px;
+  padding: 0 12px 28px;
   background: linear-gradient(to top, rgba(8,10,12,0.94), rgba(8,10,12,0.66));
   box-shadow: 0 -4px 18px rgba(0,0,0,0.45);
   flex-shrink: 0; width: 100%;
@@ -96,7 +96,7 @@
   font-size: 0.85rem; color: #e8e0c8;
   /* Reserve one tile-row of height up front (a .sm tile is 48px + 4px margin) so the
      header doesn't grow — and shove the board — the first time flowers/melds appear. */
-  min-height: 52px;
+  min-height: 36px;
 }
 .hand-dock-id { font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .hand-dock-melds { display: flex; gap: 6px; }
