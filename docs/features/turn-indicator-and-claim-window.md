@@ -72,7 +72,7 @@ Assembled by the clients (`game.js driveIndicators`, `hud.js updateDiscardGraphi
 
 ### 1. A normal turn (no claim)
 1. A `gameUpdate` arrives; the client re-renders. **2D:** `render()` → `updateTimer(s)` → `driveIndicators(s)`. **3D:** `main.js` calls `hud.render(store)` then `token.onUpdate(store)`.
-2. The token is positioned over the active seat. **2D** `positionToken(s)` computes the relative seat `(((currentTurn - myIndex) % n) + n) % n` and places the token at the midpoint of the nearest edge of `#center` (bottom for me, top for across, left/right for the side seats), animating via the CSS transition. **3D** `token.onUpdate` sets `toPos = seatPos(currentTurn)` (the seat's `discardSlot`) and starts a lerp (snaps on first placement, chases thereafter).
+2. The token is positioned over the active seat. **2D** `positionToken(s)` computes the relative seat `(((currentTurn - myIndex) % n) + n) % n` and places the token adjacent to that seat's fixed-position name label div (above for the local seat, below for across, to the left/right for side seats), animating via the CSS transition. It also repositions the `#action-bar` element to sit to the right of the puck at the same Y, so the puck and action buttons travel as a centered group. **3D** `token.onUpdate` sets `toPos = seatPos(currentTurn)` (the seat's `discardSlot`) and starts a lerp (snaps on first placement, chases thereafter).
 3. The countdown ticks. `liveClock(s)` returns `{ kind:'turn', … }`. **2D** runs an 80ms `setInterval` (`tokenTick`) that recomputes `left = deadline - Date.now()`, `frac = timerFraction(left, totalMs)`, and calls `token.update({ frac, color: rampColor(frac), seconds: secondsLeft(left) })`; the conic `--frac`/`--col` CSS vars redraw the dial. **3D** `token.update(dt, …)` runs per frame, advancing the lerp and redrawing the canvas dial only when the integer second changes.
 4. On a **bot turn** `liveClock` is `null`: the token shows a full ring with an empty digit (`token.update({ frac: 1, color: rampColor(1), seconds: '' })`).
 
@@ -127,7 +127,7 @@ Assembled by the clients (`game.js driveIndicators`, `hud.js updateDiscardGraphi
 | `buildDiscardPanel()` | `indicator-dom.js` | Low-level panel view; `.update({tile,frac,color,seconds,caption,claimable})` / `.hide()`. |
 | `makeDiscardController({ onBoardHalo })` | `indicator-dom.js` | Stateful reveal + min-dwell + claim/rob upgrade + 80ms tick + ambiguous flare. |
 | `buildToken()` | `indicator-dom.js` | 2D token puck; `.update({frac,color,seconds})`, `.setIdle()`, `.setSlideMs()`. |
-| `mountIndicators` / `positionToken` / `driveIndicators` / `placeBoardHalo` | `game.js` | 2D mount + token placement + per-update drive + board-halo placement. |
+| `mountIndicators` / `positionToken` / `driveIndicators` / `placeBoardHalo` | `game.js` | 2D mount + token/action-bar placement + per-update drive + board-halo placement. |
 | `boardHalo` / `discardCtl` / `lastDiscardEl` | `game.js` | 2D module-level widget instances + captured newest pile tile. |
 | `buildDiscard` / `updateDiscardGraphic` | `hud.js` | 3D HUD mount + per-update drive of the shared controller. |
 | `initToken` / `onUpdate` / `update` / `drawDial` | `token.js` | 3D in-scene puck init, per-update seat chase, per-frame dial redraw. |

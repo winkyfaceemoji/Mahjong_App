@@ -27,7 +27,7 @@ paths into those callbacks. Tile faces are rendered as PNG images
 | `public/shared/rules-client.js` | Pure tile→face mapping used for rendering: `tileImageSrc(tile)` (PNG path), `tileLabel(tile)` (e.g. `3m`, `東`, `F2`), `tileGlyph(tile)` (unicode tile char). |
 | `public/shared/hand-dock.css` | Shared styling: the `.tile` card, unified `.tile-face` PNG, the CSS `.tile-back`, flower glyph/label fallback, the `.hand-dock`/`.hand-dock-row` bar, and the lift+spread `.is-hover` popout. Also defines the `.hand-dock--bare` overrides. |
 | `public/style.css` | 2D-only `.hand-dock--spread` rules (header + 3-zone body grid). Linked AFTER `hand-dock.css` on `game.html`. |
-| `public/game.js` (`renderDock`) | 2D client. Calls `buildHandDock({ …, layout: 'spread' })`; wires `onTileClick`/`onOrganize`/`onShuffle`; emits `organizeHand`/`shuffleHand`. |
+| `public/game.js` (`renderDock`) | 2D client. Calls `buildHandDock({ …, layout: 'spread' })`; wires `onTileClick`/`onOrganize`/`onReorder`/`onDiscard`/`onToggleDrag`; emits `organizeHand`/`reorderHand`. |
 | `public/js3d/hud.js` (`renderDock`) | 3D client. Calls `buildHandDock({ …, layout: 'bare' })` (tile row only); injects `<link href="/shared/hand-dock.css">` in `injectStyles()`. |
 
 ## API
@@ -65,8 +65,11 @@ from the destructure at `hand-render.js`):
 - `canDiscard = false` — when true, tiles are `clickable` and wired to `onTileClick`.
 - `isTurn = false` — accepted in the signature; currently not used for rendering inside the builder. *(unverified intent — accepted but unread)*
 - `onTileClick = null` — `(tileId) => …`; attached per tile only when `canDiscard` is also true.
-- `onOrganize = null` — builds the "↕ Organize" control button when supplied.
-- `onShuffle = null` — builds the "🔀 Shuffle" control button when supplied.
+- `onOrganize = null` — builds the "↕ Sort Hand" control button when supplied.
+- `onReorder = null` — `(ids: number[]) => …`; when set, tiles get the `can-drag` class and `attachDragReorder` is activated on the row for pointer-driven reordering.
+- `onDiscard = null` — `(tileId) => …`; the discard callback used by drag-to-center (when `dragToDiscard`) or double-click (when `!dragToDiscard`).
+- `dragToDiscard = true` — when true, dragging a tile over `#center` discards it; when false, double-clicking a tile discards it.
+- `onToggleDrag = null` — builds a "Drag to Discard / Double Click to Discard" toggle button when supplied; the button's `active` class reflects the current `dragToDiscard` state.
 - `layout = 'compact'` — one of `'compact'` / `'spread'` / `'bare'` (see below).
 
 ## Layouts
@@ -83,12 +86,13 @@ The `layout` option selects one of three structures. All three contain the
 - **`spread`** — used by the **2D board** (`game.js renderDock`). Adds the
   `hand-dock--spread` class and builds a name-only `.hand-dock-header` followed by
   a `.hand-dock-body` 3-zone grid (`hand-render.js`):
-  `[.hand-dock-side | .hand-dock-row | .hand-dock-controls]`. The
-  `.hand-dock-side` cluster (flowers + melds, far left) is **always appended even
-  when empty**, so the hand lands in the centre grid column and stays centred. The
-  grid (`style.css`) is `grid-template-columns: 1fr auto 1fr` with a
-  `column-gap: 40px` chosen to exceed the hover reach so the lift/spread popout
-  never crowds the flanking clusters. Controls (Organize/Shuffle) sit in column 3.
+  `[.hand-dock-side | .hand-center-group | .hand-dock-right]`. `.hand-dock-side`
+  (flowers only, far left) is **always appended even when empty**, so the
+  `.hand-center-group` wrapper (which contains `.hand-dock-row`) lands in the
+  centre grid column and stays centred. `.hand-dock-right` (melds + controls) sits
+  in column 3. The grid (`style.css`) is `grid-template-columns: 1fr auto 1fr` with
+  a `column-gap: 40px` chosen to exceed the hover reach so the lift/spread popout
+  never crowds the flanking clusters.
 
 - **`bare`** — used by the **3D HUD** (`hud.js renderDock`). Adds the
   `hand-dock--bare` class and **returns early after appending only the hand row**
@@ -116,14 +120,23 @@ is reduced to just the tile bar (`bare`) to stay out of the camera's way.
    - Both rebuild the dock wholesale via `replaceChildren` on each update — the
      cadence at which the hand changes.
 
-2. **Organize / shuffle (2D only).**
-   - The dock builds two `.hand-ctrl-btn` buttons via `ctrlBtn` only when
-     `onOrganize`/`onShuffle` are supplied (`hand-render.js`).
-   - 2D wires them to `socket.emit('organizeHand')` and `socket.emit('shuffleHand')`
-     (`game.js`). The server reorders the hand and pushes a fresh
-     `gameUpdate`, which rebuilds the dock.
-   - 3D passes neither callback, so no buttons render; the equivalent actions are
-     the `o`/`s` hotkeys handled elsewhere in the 3D input layer.
+2. **Sort Hand and drag-to-reorder (2D only).**
+   - The dock builds control buttons via `ctrlBtn` only when `onOrganize` or
+     `onToggleDrag` are supplied (`hand-render.js`).
+   - **Sort Hand:** 2D wires `onOrganize` to `socket.emit('organizeHand')`. The
+     server reorders the hand and pushes a fresh `gameUpdate`, which rebuilds the
+     dock. The button is labelled `'↕ Sort Hand'`.
+   - **Drag-to-reorder:** when `onReorder` is supplied, `attachDragReorder` is
+     activated on the row. The user can pointer-drag tiles to rearrange them; on
+     drop, `onReorder(ids)` fires and 2D emits `socket.emit('reorderHand', { order:
+     ids })`. The server reorders and rebroadcasts.
+   - **Drag / double-click toggle:** `onToggleDrag` builds a button that switches
+     between "Drag to Discard" mode (drag tile over `#center` to discard) and
+     "Double Click to Discard" mode (double-click discards; drag only reorders). The
+     toggle state is stored in `localStorage` (`'mj-drag-discard'`). The button's
+     `active` class reflects the current mode.
+   - 3D passes no organize/reorder/toggle callbacks, so no buttons render; `o`
+     is the Sort Hand hotkey and `u` still emits `shuffleHand` in the 3D client.
 
 3. **Click-to-discard.**
    - 2D `handleTileClick(id)` (`game.js`): if the id is already selected it
@@ -163,17 +176,23 @@ is reduced to just the tile bar (`bare`) to stay out of the camera's way.
   `hand-dock.css`, but the `.hand-dock--spread` grid is in `style.css` — so the
   2D-only layout depends on `style.css` being present. The 3D client must never
   rely on `.hand-dock--spread`.
-- **The side cluster is always present in `spread`** (even empty) to keep the hand
-  centred in the middle grid column. Removing the empty-cluster append would let
-  the hand drift off-centre.
+- **The side cluster is always present in `spread`** (even empty) to keep the
+  `.hand-center-group` centred in the middle grid column. Removing the
+  empty-cluster append would let the hand drift off-centre.
 - **`bare` returns early** before any header/flowers/melds/controls are built
   (`hand-render.js`) — passing `onOrganize`/`onShuffle` with `layout: 'bare'`
   would have no effect.
+- **Hover is suppressed during drag.** `attachSeamlessHover`'s `pointermove` handler
+  returns early when the row has the `row-dragging` class, so the lift/spread effect
+  doesn't interfere with a pointer-drag in progress.
 - **No `innerHTML` in the builder.** All text goes through `textContent`, so
   player names need no escaping inside `buildHandDock`. (The 3D HUD's *other*
   panels do use `escapeHtml` for `innerHTML`, but the dock builder does not.)
-- **Drawn tile placement.** `drawnId` reorders the row so the drawn tile is last
-  and visually gapped (`.just-drawn` → `margin-left: 22px`, `hand-dock.css`).
+- **Drawn tile placement.** `drawnId` moves the drawn tile to the far-right and
+  marks it `.just-drawn` (→ `margin-left: 22px`, `hand-dock.css`) **only when the
+  server already has it last** (`drawnIsServerLast` check, `hand-render.js`). If the
+  user has manually dragged or sorted the hand, the server returns the drawn tile at
+  its intentional position — the dock honours that order instead of forcing it right.
 - **PNG faces only for suited/honor tiles.** `tileImageSrc` returns `null` for
   `'back'`, flowers, and unknown suits (`rules-client.js`); those fall back
   to the CSS back or the glyph+label, so missing/extra suits degrade gracefully.
@@ -188,6 +207,9 @@ is reduced to just the tile bar (`bare`) to stay out of the camera's way.
   `compact` header.
 - Seamless hover: `public/shared/hand-render.js` (`attachSeamlessHover`),
   picker.
+- Drag-to-reorder: `public/shared/hand-render.js` (`attachDragReorder`);
+  `.can-drag` class on tiles, `row-dragging` on the row during drag,
+  `drag-placeholder` gap element.
 - Control button: `public/shared/hand-render.js` (`ctrlBtn`).
 - Face mapping: `public/shared/rules-client.js` (`tileImageSrc`)
   (`tileGlyph`) (`tileLabel`).
@@ -196,7 +218,8 @@ is reduced to just the tile bar (`bare`) to stay out of the camera's way.
   `.hand-dock-row`, `.is-hover` rules.
 - 2D `spread` grid: `public/style.css`.
 - 2D wiring: `public/game.js` (`renderDock`) (`handleTileClick`),
-  organize/shuffle emits.
+  `organizeHand`/`reorderHand`/`selectTile` emits; `dragDiscardEnabled` +
+  `localStorage` for drag toggle.
 - 3D wiring: `public/js3d/hud.js` (`renderDock`), CSS link injection in
   `injectStyles`.
 
