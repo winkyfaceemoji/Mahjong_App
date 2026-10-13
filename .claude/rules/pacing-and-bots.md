@@ -18,9 +18,10 @@ paths:
   turn gets the `DISCONNECT_FALLBACK_MS` safety net, armed from the `disconnect`
   handler. `rejoin` cancels that fallback because the player is present again.
 - The clock is armed at most once per turn, keyed on `currentTurn:drawnGapId`
-  (`armedKey`), so organize/shuffle rebroadcasts don't reset it. Anything that changes
-  `drawnGapId` mid-turn (e.g. `reorderHand` sets it to null) changes the key and
-  re-arms the clock.
+  (`armedKey`), so organize/shuffle rebroadcasts don't reset it. A replacement draw
+  (kong, flower) changes `drawnGapId` and re-arms the clock as a fresh draw. `reorderHand`
+  nulls `drawnGapId` but re-keys `armedKey` first, so a drag can't buy a fresh clock
+  (`timers.test.js` T3).
 - `turnTotal` (the full window in ms) is sent so the client bar starts calibrated even
   when a `gameUpdate` arrives mid-window.
 - `doDiscard` clears the turn timer first, so the clock stops the instant a player

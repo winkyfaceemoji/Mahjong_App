@@ -1242,8 +1242,16 @@ io.on('connection', (socket) => {
     const handIds = new Set(p.hand.map(t => t.id));
     if (order.length !== p.hand.length || !order.every(id => handIds.has(Number(id)))) return;
     p.handOrder = order.map(Number);
-    // Clear the just-drawn gap — player has intentionally repositioned the tile.
-    if (room.game) { room.game.drawnGapId = null; broadcast(room); }
+    // Clear the just-drawn gap — player has intentionally repositioned the tile. Re-key an
+    // already-armed clock to the new gap so broadcast() doesn't restart it: a reorder is
+    // not a new turn, and re-arming would let a player buy a fresh clock by dragging.
+    if (room.game) {
+      const g = room.game;
+      const armedThisTurn = g.armedKey === `${g.currentTurn}:${g.drawnGapId}`;
+      g.drawnGapId = null;
+      if (armedThisTurn) g.armedKey = `${g.currentTurn}:null`;
+      broadcast(room);
+    }
   });
 
   socket.on('playFlower', () => {

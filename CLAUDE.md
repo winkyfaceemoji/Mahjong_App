@@ -47,7 +47,7 @@ and the project layout table are in `README.md`.
   out. Account balances persist in `data/mahjong.db` (gitignored).
 - The 3D client loads Three.js from a CDN at runtime; the 2D board has no third-party
   runtime dependencies.
-- Gitignored, local-only: `CLAUDE.md` itself, `tools/release.js`,
+- Gitignored, local-only: `tools/release.js`,
   `public/tiles-preview.html`, `public/indicator-preview.html`, `docs/superpowers/`
   (planning artifacts), `data/`, `.claude/*` except `.claude/rules/`.
 

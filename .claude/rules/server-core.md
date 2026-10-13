@@ -38,7 +38,7 @@ host = seat 0), 0005 (server is the single source of truth), 0006 (flowers).
 - `playFlower` is still handled but no client emits it (ADR 0006).
 - `drawnGapId` drives three things: the right-hand gap in the dock, tsumogiri
   auto-discard, and the turn-clock arm key. Anything that changes it mid-turn affects
-  all three.
+  all three, unless it re-keys `armedKey` the way `reorderHand` does.
 
 ## 3D cosmetic relays
 

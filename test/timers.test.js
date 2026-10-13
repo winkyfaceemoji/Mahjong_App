@@ -106,6 +106,31 @@ async function main() {
   if (!fallbackFired) fail('disconnect fallback never fired — the hand would stall indefinitely');
   log(`disconnected player force-discarded after ~${Date.now() - t1}ms fallback (no stall)`);
   B.disconnect();
+  await sleep(100);
+
+  // ── T3: reordering the hand mid-turn must not reset the turn clock ──────────
+  console.log('T3. Reordering the hand does not restart the turn clock');
+  const c = await connect();
+  c.emit('createRoom', { playerName: 'Shuffler' });
+  await once(c, 'roomCreated');
+  await waitForPlayers(c, 4, () => { for (let i = 0; i < 3; i++) c.emit('addBot'); });
+  await waitTimers(c, 3, 1, () => c.emit('setTimers', { turnTimer: 3, reactTimer: 1 })); // 3s clock
+  c.emit('startGame');
+  await once(c, 'gameStarted');
+  const s3 = await once(c, 'gameUpdate');
+  const t3 = Date.now();
+  if (s3.currentTurn !== 0 || s3.phase !== 'discard') fail('dealer should be on the clock first');
+
+  let discarded = false;
+  c.on('gameUpdate', s => { if (s.discardPile.length > 0) discarded = true; });
+  await sleep(2000);                                              // 2s into a 3s clock
+  c.emit('reorderHand', { order: s3.players[0].hand.map(t => t.id).reverse() });
+  for (let i = 0; i < 45 && !discarded; i++) await sleep(100);
+  if (!discarded) fail('turn clock never auto-discarded after a reorder');
+  const total = Date.now() - t3;
+  if (total > 4000) fail(`reorder restarted the clock: auto-discard after ${total}ms (clock = 3s)`);
+  log(`reorder at 2s; auto-discard still at ~${(total / 1000).toFixed(1)}s (clock = 3s, not reset)`);
+  c.disconnect();
 
   console.log('\nALL TIMER TESTS PASSED');
   clearTimeout(watchdog);
