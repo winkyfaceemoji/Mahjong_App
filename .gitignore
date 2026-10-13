@@ -4,7 +4,6 @@ node_modules/
 # Local Claude Code settings / instructions (machine-specific)
 .claude/settings.local.json
 .mcp.json
-CLAUDE.md
 
 # Local dev tooling (personal, not committed)
 tools/release.js
@@ -13,7 +12,8 @@ public/tiles-preview.html
 # Action-indicator / claim-window prototype (local only)
 public/indicator-preview.html
 # Local Claude Code settings (machine-specific)
-.claude/
+.claude/*
+!.claude/rules/
 
 # Logs and OS cruft
 *.log

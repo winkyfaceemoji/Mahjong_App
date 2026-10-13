@@ -211,8 +211,8 @@ Before opening a PR:
   share DOM/logic through `public/shared/`, and pure 3D math is extracted to
   dependency-free cores in `public/js3d/lib/` with Node unit tests.
 
-For deep dives on the major features — architecture, data shapes, and the socket
-protocol — see [`docs/features/`](docs/features/).
+Design decisions are recorded in [`docs/adr/`](docs/adr/); area-specific pitfalls
+and invariants live in `.claude/rules/`.
 
 ## License
 

@@ -1,0 +1,46 @@
+---
+paths:
+  - "public/shared/hand-render.js"
+  - "public/shared/hand-dock.css"
+---
+
+# Shared hand dock
+
+- One builder (`buildHandDock`) and one stylesheet serve both clients. Never fork dock
+  or tile DOM per client (ADR 0005).
+- The `spread` layout (2D) is split across two files: base styling in
+  `hand-dock.css`, the `.hand-dock--spread` grid in `public/style.css`. The 3D page
+  doesn't load `style.css` (it injects `hand-dock.css` itself), so 3D must never rely
+  on `.hand-dock--spread`.
+- In `spread`, the left side cluster is appended even when empty so the centre group
+  stays in the middle grid column. Removing it lets the hand drift off-centre.
+- The grid's `column-gap: 40px` is chosen to exceed the hover lift/spread reach so the
+  popout never crowds the flanking clusters.
+- `bare` (3D) returns right after the tile row: no header, flowers, melds, or
+  controls, so passing organize/reorder/toggle callbacks with `bare` does nothing. 3D
+  uses hotkeys instead (`o` sort, `u` shuffle).
+- `isTurn` is accepted and passed by both clients but not read by the builder.
+- No `innerHTML` in the builder: everything goes through `textContent`, so player names
+  need no escaping here. Keep it that way.
+
+## Hover
+
+- Hover is driven by `attachSeamlessHover` picking the tile from *layout* geometry
+  (`offsetLeft`/`offsetWidth`) and toggling `.is-hover`, not CSS `:hover`. The hovered
+  tile lifts and scales and its neighbours slide apart; with `:hover` those transforms
+  open a dead zone under the cursor and flicker. Don't pick the hovered tile from its
+  transformed box (per-tile `getBoundingClientRect`) or switch to `:hover`.
+- The picker bridges the drawn-tile gap via nearest-tile fallback and returns `null`
+  in the margins beside the hand.
+- Hover is suppressed while the row has `row-dragging`, so it doesn't fight a drag.
+
+## Drawn tile and discard
+
+- `drawnId` is moved to the far right with the `.just-drawn` gap **only when the server
+  already has it last**. After a manual drag or sort the server returns the hand in the
+  player's order, and the dock honours that instead of forcing the tile right.
+- In 2D, a single click only selects (and emits `selectTile`, which the server's
+  timeout auto-discard honours). Discard goes through `onDiscard`: drag over `#center`
+  or double-click, depending on the drag toggle.
+- No DOM tests exist for the dock; hover geometry and layout are verified visually in
+  the browser.
