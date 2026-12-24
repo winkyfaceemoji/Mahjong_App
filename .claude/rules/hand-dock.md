@@ -39,8 +39,9 @@ paths:
 - `drawnId` is moved to the far right with the `.just-drawn` gap **only when the server
   already has it last**. After a manual drag or sort the server returns the hand in the
   player's order, and the dock honours that instead of forcing the tile right.
-- In 2D, a single click only selects (and emits `selectTile`, which the server's
-  timeout auto-discard honours). Discard goes through `onDiscard`: drag over `#center`
-  or double-click, depending on the drag toggle.
+- In 2D, a first click only selects (and emits `selectTile`, which the server's timeout
+  auto-discard honours). A second click on the same tile discards (handled in `game.js`),
+  and so does dragging it over `#center` (`onDiscard`).
+- Sort shows only while `gameState.handArranged` is true (the player moved tiles).
 - No DOM tests exist for the dock; hover geometry and layout are verified visually in
   the browser.

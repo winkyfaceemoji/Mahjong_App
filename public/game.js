@@ -1,7 +1,8 @@
 import { makeTileEl as makeTile, buildHandDock } from '/shared/hand-render.js';
 import { TIMING, liveClock, currentDiscard, timerFraction, secondsLeft, rampColor, localClaim } from '/shared/indicator-core.js';
 import { buildToken, makeDiscardController, makePerimeterHalo } from '/shared/indicator-dom.js';
-import { tileGlyph, tileLabel } from '/shared/rules-client.js';
+import { tileGlyph } from '/shared/rules-client.js';
+import { makeCoach } from '/coach.js';
 
 const socket = io();
 
@@ -11,12 +12,13 @@ function readSession() {
   catch (_) { return {}; }
 }
 
+const practice = readSession().practice || null; // which lesson step this table is, if any
+const coach = makeCoach(practice);
 let myIndex = null;
 let roomCode = null;
 let gameState = null;
 let selectedTileId = null;
 let claimResponded = false;
-let dragDiscardEnabled = localStorage.getItem('mj-drag-discard') !== 'false';
 
 const token = buildToken(); token.setSlideMs(TIMING.tokenSlideMs);
 const boardHalo = makePerimeterHalo(34, 48, { gap: 3, stroke: 3, radius: 6 }); // .tile.sm size
@@ -66,8 +68,12 @@ function init() {
 
   document.getElementById('btn-win').addEventListener('click', () => socket.emit('declareWin'));
   document.getElementById('btn-next-hand').addEventListener('click', toggleNextVote);
-  document.getElementById('btn-vote-end').addEventListener('click', toggleEndVote);
-  document.getElementById('btn-lobby').addEventListener('click', () => socket.emit('returnToLobby'));
+  document.getElementById('btn-vote-end').addEventListener('click', practice ? coach.leave : toggleEndVote);
+  if (practice) {
+    document.querySelector('#btn-vote-end .vote-label').textContent = 'Back to lessons';
+    document.getElementById('btn-lobby').textContent = 'Back to lessons';
+  }
+  document.getElementById('btn-lobby').addEventListener('click', () => practice ? coach.leave() : socket.emit('returnToLobby'));
   MahjongChat.initChat(socket, { glyph: tileGlyph, onAction: e => showActionBubble(e.seat, e.type, e.tiles) });
   socket.on('chatMessage', entry => {
     if (!gameState || myIndex == null) return;
@@ -121,13 +127,15 @@ socket.on('gameUpdate', state => {
 socket.on('gameOver', (result) => {
   resetVotes();   // a fresh hand-over screen starts with no votes cast
   const { type, winnerName, discarderName } = result;
+  const wins = winnerName === 'You' ? 'You win' : `${winnerName} wins`;
   if (gameState) { gameState.phase = 'over'; render(); }
   const msg = type === 'draw'   ? 'Draw — no more tiles in the wall.' :
-              type === 'tsumo'  ? `${winnerName} wins by self-draw! 🎉` :
-                                  `${winnerName} wins by Ron${discarderName ? ' off ' + discarderName : ''}! 🎉`;
+              type === 'tsumo'  ? `${wins} with a drawn tile! 🎉` :
+                                  `${wins} ${discarderName ? `with ${discarderName === 'You' ? 'your' : discarderName + "'s"} tile` : 'on a discard'}! 🎉`;
   document.getElementById('game-over-title').textContent = result.matchOver ? '🏁 Match Complete' : 'Hand Over';
   document.getElementById('game-over-msg').textContent = msg;
   renderScoreDetail(result);
+  coach.over(document.getElementById('game-over-detail'));
   if (result.matchOver) {
     showFinalStandings(result.standings);
     setOverButtons('matchOver');
@@ -158,11 +166,6 @@ socket.on('playerDisconnected', ({ name }) => {
   setStatus(`${name} disconnected`, 'waiting');
 });
 
-// Peer came back — clear the stale "disconnected" notice. The room-wide gameUpdate
-// that follows re-renders the real turn status over this immediately.
-socket.on('playerReconnected', ({ name }) => {
-  setStatus(`${name} reconnected`, 'waiting');
-});
 
 // Rejected action (e.g. trying to win below the faan minimum).
 socket.on('actionError', msg => setStatus(typeof msg === 'string' ? msg : 'Action not allowed', 'waiting'));
@@ -194,12 +197,15 @@ function render() {
   renderArea('right', atPos.right, s);
   renderArea('top',   atPos.top,   s);
   renderArea('left',  atPos.left,  s);
+  renderDiscards(s);
+  fitTable();
   renderNameLabels(atPos, s);
   positionChatMsgDivs();
 
-  renderDiscards(s);
   renderActions(s);
   updateTimer(s);
+  document.body.classList.toggle('bots-only', s.players.filter(p => !p.isBot).length < 2);
+  coach.render(s, myIndex, claimResponded);
 }
 
 
@@ -358,6 +364,7 @@ function renderDock(pIdx, s) {
   if (pIdx === undefined) { dock.replaceChildren(); return; }
   const p = s.players[pIdx];
   const doDiscard = canDiscard ? (tileId) => {
+    coach.threw(tileId);
     socket.emit('discard', { tileId });
     selectedTileId = null;
   } : null;
@@ -367,20 +374,15 @@ function renderDock(pIdx, s) {
     selectedId: selectedTileId,
     canDiscard,
     isTurn: s.currentTurn === pIdx,
-    dragToDiscard: dragDiscardEnabled,
     onTileClick: canDiscard ? (id) => {
+      if (id === selectedTileId) { doDiscard(id); return; } // second click throws it
       selectedTileId = id;
       socket.emit('selectTile', { tileId: id });
       render();
     } : null,
-    onOrganize: () => socket.emit('organizeHand'),
+    onOrganize: s.handArranged ? () => socket.emit('organizeHand') : null,
     onReorder: (ids) => socket.emit('reorderHand', { order: ids }),
     onDiscard: doDiscard,
-    onToggleDrag: () => {
-      dragDiscardEnabled = !dragDiscardEnabled;
-      localStorage.setItem('mj-drag-discard', String(dragDiscardEnabled));
-      render();
-    },
     layout: 'spread',
   }));
 }
@@ -559,6 +561,21 @@ function appendMelds(parent, melds) {
 }
 
 // ── Discard pile ─────────────────────────────────────────────────────────────
+// Shrink the side hands and the discard piles when the window is too short for them, so
+// nothing slides under the dock. Rects stay real, so labels still anchor correctly.
+function fitTable() {
+  const room = document.getElementById('board-ring').clientHeight;
+  for (const id of ['player-left', 'player-right']) {
+    const el = document.getElementById(id);
+    el.style.zoom = 1;
+    el.style.zoom = Math.min(1, room / el.scrollHeight);
+  }
+  // The piles need about 640 x 300 for a full hand's discards.
+  const center = document.getElementById('center'), scale = Math.min(1, center.clientHeight / 300, center.clientWidth / 640);
+  center.style.setProperty('--side-pile', `${center.clientHeight / scale - 24}px`);
+  center.style.setProperty('--far-pile', `${Math.max(360, center.clientWidth / scale - 340)}px`);
+  for (const zone of center.querySelectorAll('.discard-zone')) zone.style.zoom = scale;
+}
 function renderDiscards(s) {
   lastDiscardEl = null;
   const zoneNames = ['bottom', 'right', 'top', 'left'];
@@ -575,6 +592,7 @@ function renderDiscards(s) {
     if (!zone) return;
     lastDiscardEl = zone.appendChild(makeTile(tile, { small: true }));
   });
+  if (s.lastDiscard) lastDiscardEl?.classList.add('last-discard');
 }
 
 
@@ -621,9 +639,7 @@ function renderActions(s) {
     me.hand.forEach(t => { const k = `${t.suit}:${t.value}`; (groups[k] = groups[k] || []).push(t); });
     Object.values(groups).forEach(grp => {
       if (grp.length === 4) {
-        const btn = document.createElement('button');
-        btn.className = 'action-btn kong-btn';
-        btn.textContent = `Kong ${tileLabel(grp[0])}`;
+        const btn = makeClaimBtn('Kong', 'kong-btn', grp, null);
         btn.onclick = () => socket.emit('declareKong', { tileId: grp[0].id });
         selfPanel.appendChild(btn);
       }
@@ -634,9 +650,7 @@ function renderActions(s) {
       if (meld.type !== 'pong') return;
       const t = me.hand.find(h => h.suit === meld.tiles[0].suit && h.value === meld.tiles[0].value);
       if (!t) return;
-      const btn = document.createElement('button');
-      btn.className = 'action-btn kong-btn';
-      btn.textContent = `Kong ➕ ${tileLabel(t)}`;
+      const btn = makeClaimBtn('Kong', 'kong-btn', [...meld.tiles, t], t);
       btn.onclick = () => socket.emit('declareAddedKong', { tileId: t.id });
       selfPanel.appendChild(btn);
     });
@@ -862,6 +876,7 @@ function sendClaim(action) {
 // Float a short-lived bubble over the acting player's seat. Lives in a separate
 // overlay layer so the next board render() (which clears player areas) can't wipe it.
 function showActionBubble(seat, type, tiles) {
+  if (practice && seat === myIndex) return; // the coach's line is there, and you know what you did
   if (gameState == null || myIndex == null) return;
   const n = gameState.players.length;
   const posList = ['bottom', 'right', 'top', 'left'];

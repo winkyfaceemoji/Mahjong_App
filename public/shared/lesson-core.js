@@ -112,7 +112,7 @@ const MAKE = {
       const h = toTiles(ks); return (away(h) === -1) === yes && h;
     });
     const g = groupHand(hand);
-    return { ask: 'Is this a winning hand?', given: 'hand', hand, split: hard ? null : groups(hand), options: [{ label: 'Yes, it wins' }, { label: 'Not yet' }], right: ([i]) => (i === 0) === yes, show: groups(hand),
+    return { ask: 'Is this a winning hand?', given: 'hand', hand, split: hard ? null : groups(hand), options: [{ label: 'Yes, it wins' }, { label: 'Not yet' }], right: ([i]) => (i === 0) === yes, show: hard ? groups(hand) : null,
       why: () => yes ? 'Four sets and a pair.' : `${g.sets.length === 4 ? 'Four sets, but no pair' : `Only ${g.sets.length} finished sets`}.`,
       wrong: () => yes ? 'Look again: every tile belongs to a set or the pair.' : 'Look again: some tiles are not in a set or the pair.' };
   },
@@ -186,7 +186,7 @@ const MAKE = {
       return away(h) === -1 && h;
     });
     const names = Object.keys(WHY), opts = names;
-    return { ask: 'What is this winning hand called?', given: 'hand', hand, split: hard ? null : groups(hand), options: opts.map(label => ({ label })), right: ([i]) => opts[i] === type, show: groups(hand),
+    return { ask: 'What is this winning hand called?', given: 'hand', hand, split: hard ? null : groups(hand), options: opts.map(label => ({ label })), right: ([i]) => opts[i] === type, show: hard ? groups(hand) : null,
       why: () => WHY[type], wrong: ([i]) => ({ 'All Sequences': 'This hand has a triplet in it.', 'All Triplets': 'This hand has a sequence in it.', 'Half Flush': type === 'Full Flush' ? 'There are no winds or dragons here.' : 'This hand uses more than one suit.', 'Full Flush': type === 'Half Flush' ? 'There are winds or dragons in it.' : 'This hand uses more than one suit.' })[opts[i]] };
   },
 };

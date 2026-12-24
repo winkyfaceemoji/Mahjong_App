@@ -11,6 +11,7 @@ and the project layout table are in `README.md`.
 - `npm run start:tailscale`: bind only to the Tailscale interface (same as
   `TAILSCALE_ONLY=1`).
 - `npm run dev`: nodemon auto-restart.
+- `scripts/smoke`: starts the app on sample data and goes through the main flows.
 - `npm test`: every unit suite, then the end-to-end suites, sequentially. Run a single
   suite with `node test/<name>.js`.
 - Requires Node 24+ (`accounts.js` uses the built-in `node:sqlite`).
@@ -21,10 +22,12 @@ and the project layout table are in `README.md`.
   accounts, every socket event (ADR 0005).
 - `public/game.html` + `game.js`: default 2D client. `public/game3d.html` +
   `public/js3d/`: 3D client. Both speak the identical protocol.
+- `public/learn.js` + `learn.css`: home screen, the lesson plan. `public/coach.js`: advice
+  and review at practice tables (2D only).
 - `public/shared/`: DOM/logic shared by both clients (hand dock, indicators,
   rules-client). ES modules (`package.json` `"type": "module"`).
 - Pure, dependency-free cores (`public/js3d/lib/`, `public/shared/indicator-core.js`,
-  `rules-client.js`) exist so browser logic can be unit-tested under plain `node`.
+  `coach-core.js`, `lesson-core.js`, `rules-client.js`) exist so browser logic can be unit-tested under plain `node`.
 
 ## Conventions
 
@@ -40,7 +43,7 @@ and the project layout table are in `README.md`.
 ## Project-wide gotchas
 
 - E2E/timing suites (`e2e.js`, `two-humans.e2e.js`, `vote.test.js`, `timers.test.js`,
-  `pace.test.js`) each spawn their own server on fixed ports 3100-3103 (`vote` and
+  `pace.test.js`, `practice.test.js`) each spawn their own server on fixed ports 3100-3104 (`vote` and
   `pace` share 3103). Don't run them in parallel, and stop any dev server holding
   those ports.
 - Rooms and login sessions are in memory; a restart clears rooms and logs everyone
@@ -70,3 +73,4 @@ and the project layout table are in `README.md`.
 - [0007](docs/adr/0007-shuffle-button-removed.md) Shuffle button removed from the 2D dock
 - [0008](docs/adr/0008-name-labels-fixed-position.md) Name labels are fixed-position divs anchored by JS
 - [0009](docs/adr/0009-action-bar-fixed-overlay.md) Action bar is a fixed overlay positioned by JS
+- [0010](docs/adr/0010-lesson-plan-is-home.md) The lesson plan is home; help fades out; one core for coach, lessons and bots

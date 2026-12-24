@@ -10,6 +10,8 @@ paths:
 
 ## Layering
 
+- The 2D board hides the reveal panel in CSS; only 3D shows it. Its board halo still runs.
+
 - Three deliberate layers: `indicator-core.js` is pure (no DOM, Three, or socket) and
   unit-tested in Node; `indicator-dom.js` holds the DOM widgets shared verbatim by 2D
   `game.js` and the 3D `hud.js`; `js3d/token.js` reimplements only the *visual* puck in

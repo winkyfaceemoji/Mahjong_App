@@ -13,6 +13,7 @@
   --dr-white: #7f8c8d;
   --flower: #d81b60;
   --gold: #f0c040;
+  --good: #4caf50;
   --shadow: rgba(0,0,0,0.45);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -43,7 +44,7 @@ body {
   backdrop-filter: blur(4px);
   box-shadow: 0 8px 32px rgba(0,0,0,0.4);
 }
-.lobby-title { font-size: 2.4rem; font-weight: 800; letter-spacing: 2px; margin-bottom: 6px; }
+.lobby-title { font-size: 1.9rem; font-weight: 800; letter-spacing: 0; margin-bottom: 6px; }
 .lobby-subtitle { opacity: 0.7; margin-bottom: 32px; font-size: 0.95rem; }
 .lobby-tiles { font-size: 2rem; margin-bottom: 24px; letter-spacing: 4px; }
 .form-group { margin-bottom: 16px; text-align: left; }
@@ -139,7 +140,7 @@ select.cfg-control { cursor: pointer; }
   gap: 8px;
   padding: 8px;
   min-height: 0;
-  max-width: 1000px;
+  max-width: 1180px;
   margin-inline: auto;
   width: 100%;
 }
@@ -213,7 +214,7 @@ select.cfg-control { cursor: pointer; }
   padding: 110px;
   min-height: 200px;
   min-width: 240px;
-  max-width: 680px;
+  max-width: 860px;
   justify-self: center;
   width: 100%;
 }
@@ -301,9 +302,9 @@ select.cfg-control { cursor: pointer; }
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;   /* one line: it shares the middle with four discard piles */
   align-items: center;
-  gap: 4px;
+  gap: 16px;
   font-size: 1rem;
   opacity: 0.85;
   z-index: 1;
@@ -319,43 +320,45 @@ select.cfg-control { cursor: pointer; }
   gap: 2px;
 }
 .dz-top {
-  top: 24px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  width: clamp(175px, 58%, 300px);
+  width: var(--far-pile, 360px);   /* set with the scale by fitTable() in game.js */
   justify-content: center;
   align-content: flex-start;
 }
 .dz-bottom {
-  bottom: 24px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
-  width: clamp(175px, 58%, 300px);
+  width: var(--far-pile, 360px);   /* set with the scale by fitTable() in game.js */
   justify-content: center;
   align-content: flex-end;
   flex-wrap: wrap-reverse;
 }
 .dz-left {
-  left: 24px;
+  left: 16px;
   top: 50%;
   transform: translateY(-50%);
   flex-direction: column;
   flex-wrap: wrap;
-  height: clamp(80px, 58%, 220px);
-  gap: 0 4px;
+  height: var(--side-pile, 280px);
+  justify-content: center;
+  gap: 0 18px;   /* turned tiles are 48px wide in a 34px column */
 }
 .dz-left .tile {
   transform: rotate(90deg);
   margin: -7px 0;
 }
 .dz-right {
-  right: 24px;
+  right: 16px;
   top: 50%;
   transform: translateY(-50%);
   flex-direction: column;
   flex-wrap: wrap-reverse;
-  height: clamp(80px, 58%, 220px);
-  gap: 0 4px;
+  height: var(--side-pile, 280px);
+  justify-content: center;
+  gap: 0 18px;   /* turned tiles are 48px wide in a 34px column */
 }
 .dz-right .tile {
   transform: rotate(-90deg);
@@ -441,11 +444,8 @@ select.cfg-control { cursor: pointer; }
 }
 .action-btn:hover { opacity: 0.85; }
 .action-btn:active { transform: scale(0.96); }
-.win-btn { background: #f44336; color: #fff; font-size: 1.05rem; }
-.discard-btn { background: var(--gold); color: #1a1a1a; }
-.pong-btn { background: #9c27b0; color: #fff; }
-.kong-btn { background: #e65100; color: #fff; }
-.chow-btn { background: #1565c0; color: #fff; }
+.win-btn { background: var(--gold); color: #1a1a1a; font-size: 1.05rem; }
+.pong-btn, .kong-btn, .chow-btn { background: #0d3a1c; color: #fff; border: 1px solid rgba(255,255,255,0.35); }
 .pass-btn { background: rgba(255,255,255,0.15); color: #fff; border: 2px solid rgba(255,255,255,0.3); }
 
 /* Claim buttons that show the tile set (pong/chow/kong) */
@@ -530,25 +530,9 @@ select.cfg-control { cursor: pointer; }
   padding-left: 16px;
 }
 
-/* 2D-only: discard panel overlaid at the center of #center */
-#center .ind-discard-panel {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  right: auto; bottom: auto;
-  z-index: 10;
-  backdrop-filter: blur(4px);
-  background: linear-gradient(to top, rgba(8,10,12,0.88), rgba(8,10,12,0.72));
-}
-#center .ind-dp-tilewrap .tile {
-  width: 52px;
-  height: 72px;
-}
-/* Halo SVG is built for the large 128×176 hero tile — hide it at medium size */
-#center .ind-halo { display: none; }
-#center .ind-dp-num { display: none !important; }
-#center .ind-dp-cap { font-size: 0.82rem; }
+/* The newest discard is ringed in its pile, and the claim buttons show the tiles, so 2D hides
+   the shared reveal panel: it covered the piles. */
+#center .ind-discard-panel { display: none !important; }
 
 /* Game over overlay */
 #game-over {
@@ -560,11 +544,11 @@ select.cfg-control { cursor: pointer; }
 }
 #game-over.hidden { display: none; }
 #game-over-card {
-  background: #1e1e2e;
+  background: #0f3d20;
   border-radius: 16px;
-  padding: 40px 48px;
+  padding: 28px 36px;
   text-align: center;
-  max-width: 380px;
+  width: 480px; max-width: 94vw; max-height: 94vh; overflow: auto;
   box-shadow: 0 16px 48px rgba(0,0,0,0.6);
 }
 #game-over-card h2 { font-size: 1.8rem; margin-bottom: 12px; }
@@ -698,8 +682,10 @@ select.cfg-control { cursor: pointer; }
   flex-direction: column-reverse;   /* toggle on top, panel opens downward (top-right) */
   align-items: flex-end;
   gap: 6px;
+  pointer-events: none;      /* the box is wider than the toggle; don't cover the header */
 }
-.chat-widget .chat-panel { box-shadow: 0 8px 24px var(--shadow); }
+.chat-widget > * { pointer-events: auto; }
+.chat-widget .chat-panel { background: #0f3d20; box-shadow: 0 8px 24px var(--shadow); }
 .chat-widget.collapsed .chat-panel { display: none; }
 .chat-toggle {
   background: transparent;   /* blend into the header row — no border/shadow (item 6) */
@@ -799,3 +785,11 @@ select.cfg-control { cursor: pointer; }
 .rs-glabel { display: flex; flex-direction: column; font-size: 0.75rem; opacity: 0.9; gap: 2px; }
 .rs-list { max-height: 300px; overflow-y: auto; border-top: 1px solid rgba(240,192,64,0.2); margin-top: 8px; padding-top: 6px; }
 .rs-tier { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gold); margin: 8px 0 2px; opacity: 0.8; }
+
+/* Room screen: settings folded away */
+#more-options { margin-top: 10px; }
+#more-options summary { list-style: none; cursor: pointer; text-align: center; }
+#more-options summary::-webkit-details-marker { display: none; }
+#more-options summary::after { content: ' ▸'; }
+#more-options[open] summary::after { content: ' ▾'; }
+.more-body { padding-top: 14px; }
