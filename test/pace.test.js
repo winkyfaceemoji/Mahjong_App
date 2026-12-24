@@ -1,6 +1,6 @@
 // Tests for game-pace behavior:
 //   • single-player (1 human) ALWAYS auto-passes no-claim discards + runs bots at
-//     the locked ~300ms, so a passive solo human's game still flies along;
+//     their own solo pace (SOLO_BOT_MS), so a passive solo human's game still flies along;
 //   • multiplayer host toggle: 'fast' auto-passes no-claim players, 'realistic'
 //     makes a non-responding player block the window (manual passing);
 //   • setPace config round-trips.
@@ -12,7 +12,7 @@ const { getValidClaims } = require('../mahjong');
 const PORT = process.env.PORT || 3103;
 const URL = `http://localhost:${PORT}`;
 const serverProc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, BOT_DELAY_MS: '20' }, // multiplayer bots fast; solo bots are locked 300ms in code
+  env: { ...process.env, PORT, BOT_DELAY_MS: '20', SOLO_BOT_MS: '300' },
   stdio: 'ignore',
 });
 const cleanup = () => { try { serverProc.kill(); } catch {} };
