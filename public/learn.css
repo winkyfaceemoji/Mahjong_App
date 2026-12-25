@@ -74,11 +74,19 @@
 #coach-line { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 40px; font-size: 16px; text-align: center; }
 #coach-line b { color: var(--warn); }
 #coach-line .btn { min-height: 36px; padding: 6px 14px; }
-.hand-dock-row .tile.coach-mark:not(.selected) { outline: 3px dashed var(--warn); outline-offset: -1px; }
+.hand-dock-row .tile.coach-mark { outline: 3px solid var(--warn); z-index: 2; }
 .action-btn.coach-press { outline: 3px solid var(--warn); outline-offset: 2px; }
 .won-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-bottom: 14px; }
 .won-hand .tile { width: 26px; height: 36px; margin: 0; }
+/* Practice: result on the left, your discards on the right, so the buttons stay in view. */
 .review { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }
+@media (min-width: 900px) {
+  #game-over-card:has(.review) { max-width: 880px; }
+  #game-over-detail:has(.review) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; grid-auto-flow: row; align-items: start; }
+  #game-over-detail > * { grid-column: 1; }
+  #game-over-detail > .review { grid-column: 2; grid-row: 1 / span 12; align-self: stretch; margin: 0; padding: 0 0 0 32px; border-top: 0; border-left: 1px solid var(--line); }
+  .won-hand { justify-content: flex-start; }
+}
 .review-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .review-row { display: grid; grid-template-columns: auto auto auto auto 1fr; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
 .review-row .tile { width: 26px; height: 36px; }

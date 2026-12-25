@@ -64,7 +64,7 @@
     </header>
 
     <div class="room-cols">
-      <section class="lobby-card">
+      <section class="lobby-card" id="lobby-actions">
         <h2>Players</h2>
         <ul class="players-list" id="players-list"></ul>
         <div id="add-bot-row" class="cfg-row hidden">
@@ -77,6 +77,69 @@
           <button class="btn btn-secondary btn-small" id="btn-add-bot">Add bot</button>
         </div>
 
+
+        <div class="error-msg" id="lobby-error" role="alert"></div>
+        <button class="btn btn-primary btn-wide hidden" id="btn-start">Start game</button>
+        <div class="waiting-hint hidden" id="waiting-hint">Waiting for the host to start</div>
+
+        <details id="more-options">
+          <summary>More options</summary>
+          <h2>Match</h2>
+          <div id="match-length-row" class="cfg-row hidden">
+            <label for="match-length">Length</label>
+            <select id="match-length" class="cfg-control">
+              <option value="4">Full, 4 rounds</option>
+              <option value="2">East and South, 2 rounds</option>
+              <option value="1">East only, 1 round</option>
+            </select>
+          </div>
+          <div id="match-length-info" class="cfg-info hidden"></div>
+          <div id="timers-row" class="hidden">
+            <div class="cfg-row">
+              <label for="turn-timer">Turn timer</label>
+              <label class="cfg-off"><input type="checkbox" id="turn-timer-off">Off</label>
+              <input type="number" id="turn-timer" class="cfg-control cfg-num" min="3" max="60" step="1" value="15"><span class="unit">seconds</span>
+            </div>
+            <div class="cfg-row">
+              <label for="react-timer">Time to claim a discard</label>
+              <input type="number" id="react-timer" class="cfg-control cfg-num" min="1" max="15" step="1" value="15"><span class="unit">seconds</span>
+            </div>
+          </div>
+          <div id="timers-info" class="cfg-info hidden"></div>
+          <div id="pace-row" class="cfg-row hidden">
+            <label for="game-pace">Pace<small>Fast passes for you when you have no claim. Solo games are always fast.</small></label>
+            <select id="game-pace" class="cfg-control">
+              <option value="realistic">Realistic</option>
+              <option value="fast" selected>Fast</option>
+            </select>
+          </div>
+          <div id="pace-info" class="cfg-info hidden"></div>
+
+          <h2>Scoring</h2>
+          <div class="cfg-row">
+            <span id="rules-summary"></span>
+            <button class="btn btn-secondary btn-small hidden" id="btn-rules" aria-expanded="false" aria-controls="rules-panel">▸ Edit rules</button>
+          </div>
+          <div id="rules-panel" class="hidden">
+            <div id="rules-editor"></div>
+            <div class="btn-row">
+              <input type="text" id="ruleset-name" class="cfg-control" maxlength="40" placeholder="Name these rules" aria-label="Name these rules" autocomplete="off">
+              <button class="btn btn-secondary btn-small" id="btn-save-ruleset">Save</button>
+              <a class="btn btn-ghost btn-small" href="/sandbox.html" target="_blank" rel="noopener">Try rules in the sandbox</a>
+            </div>
+            <div id="rules-save-msg" role="status"></div>
+          </div>
+
+          <h2>Your table</h2>
+          <label id="mode3d-row" class="cfg-row">
+            <span>3D table<small>Experimental, first person. Only changes your view.</small></span>
+            <input type="checkbox" id="mode3d-toggle">
+          </label>
+        </details>
+        <button class="btn btn-ghost btn-wide" id="btn-leave">Leave room</button>
+      </section>
+
+      <section class="lobby-card">
         <h2>Chat</h2>
         <div class="chat-panel" id="lobby-chat">
           <div class="chat-log" id="chat-log"></div>
@@ -86,65 +149,6 @@
             <button class="btn btn-secondary btn-small" id="chat-send">Send</button>
           </div>
         </div>
-      </section>
-
-      <section class="lobby-card" id="lobby-actions">
-        <h2>Match</h2>
-        <div id="match-length-row" class="cfg-row hidden">
-          <label for="match-length">Length</label>
-          <select id="match-length" class="cfg-control">
-            <option value="4">Full, 4 rounds</option>
-            <option value="2">East and South, 2 rounds</option>
-            <option value="1">East only, 1 round</option>
-          </select>
-        </div>
-        <div id="match-length-info" class="cfg-info hidden"></div>
-        <div id="timers-row" class="hidden">
-          <div class="cfg-row">
-            <label for="turn-timer">Turn timer</label>
-            <label class="cfg-off"><input type="checkbox" id="turn-timer-off">Off</label>
-            <input type="number" id="turn-timer" class="cfg-control cfg-num" min="3" max="60" step="1" value="15"><span class="unit">seconds</span>
-          </div>
-          <div class="cfg-row">
-            <label for="react-timer">Time to claim a discard</label>
-            <input type="number" id="react-timer" class="cfg-control cfg-num" min="1" max="15" step="1" value="15"><span class="unit">seconds</span>
-          </div>
-        </div>
-        <div id="timers-info" class="cfg-info hidden"></div>
-        <div id="pace-row" class="cfg-row hidden">
-          <label for="game-pace">Pace<small>Fast passes for you when you have no claim. Solo games are always fast.</small></label>
-          <select id="game-pace" class="cfg-control">
-            <option value="realistic">Realistic</option>
-            <option value="fast" selected>Fast</option>
-          </select>
-        </div>
-        <div id="pace-info" class="cfg-info hidden"></div>
-
-        <h2>Scoring</h2>
-        <div class="cfg-row">
-          <span id="rules-summary"></span>
-          <button class="btn btn-secondary btn-small hidden" id="btn-rules" aria-expanded="false" aria-controls="rules-panel">▸ Edit rules</button>
-        </div>
-        <div id="rules-panel" class="hidden">
-          <div id="rules-editor"></div>
-          <div class="btn-row">
-            <input type="text" id="ruleset-name" class="cfg-control" maxlength="40" placeholder="Name these rules" aria-label="Name these rules" autocomplete="off">
-            <button class="btn btn-secondary btn-small" id="btn-save-ruleset">Save</button>
-            <a class="btn btn-ghost btn-small" href="/sandbox.html" target="_blank" rel="noopener">Try rules in the sandbox</a>
-          </div>
-          <div id="rules-save-msg" role="status"></div>
-        </div>
-
-        <h2>Your table</h2>
-        <label id="mode3d-row" class="cfg-row">
-          <span>3D table<small>Experimental, first person. Only changes your view.</small></span>
-          <input type="checkbox" id="mode3d-toggle">
-        </label>
-
-        <div class="error-msg" id="lobby-error" role="alert"></div>
-        <button class="btn btn-primary btn-wide hidden" id="btn-start">Start game</button>
-        <div class="waiting-hint hidden" id="waiting-hint">Waiting for the host to start</div>
-        <button class="btn btn-ghost btn-wide" id="btn-leave">Leave room</button>
       </section>
     </div>
   </main>
