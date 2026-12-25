@@ -4,85 +4,88 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mahjong</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d0d0d">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="shared/hand-dock.css">
   <link rel="stylesheet" href="shared/indicator.css">
 </head>
 <body>
 <div id="game-wrap">
-  <div id="game-header">
-    <div id="status" class="status">Connecting...</div>
-  </div>
+  <header id="game-header">
+    <div id="status" role="status" aria-live="polite">Connecting…</div>
+    <span id="round-wind"></span>
+    <button id="chat-toggle" class="btn btn-secondary btn-small">Chat</button>
+  </header>
+  <div id="notice" class="hidden" role="alert"></div>
 
-  <div id="board">
-    <div id="corner-tl"></div>
-    <div id="player-top" class="player-area"></div>
-    <div id="corner-tr"></div>
+  <main id="board">
+    <section id="player-left" class="seat">
+      <div class="seat-head"><div id="label-left" class="player-name-label"></div><span id="action-left" class="seat-action hidden"></span></div>
+      <div id="tiles-left" class="seat-tiles"></div>
+    </section>
+    <section id="player-top" class="seat">
+      <div class="seat-head"><div id="label-top" class="player-name-label"></div><span id="action-top" class="seat-action hidden"></span></div>
+      <div id="tiles-top" class="seat-tiles"></div>
+    </section>
+    <section id="player-right" class="seat">
+      <div class="seat-head"><div id="label-right" class="player-name-label"></div><span id="action-right" class="seat-action hidden"></span></div>
+      <div id="tiles-right" class="seat-tiles"></div>
+    </section>
+    <div id="center">
+      <div id="discard-top"    class="discard-zone dz-top"></div>
+      <div id="discard-left"   class="discard-zone dz-left"></div>
+      <div id="center-info">
+        <div id="wall"><strong id="wall-info">--</strong><span>tiles left</span></div>
+        <div id="last-discard"></div>
+      </div>
+      <div id="discard-right"  class="discard-zone dz-right"></div>
+      <div id="discard-bottom" class="discard-zone dz-bottom"></div>
+    </div>
+  </main>
 
-    <div id="player-left" class="player-area"></div>
-    <div id="board-ring">
-      <div id="center">
-        <div id="center-info">
-          <span id="round-wind"></span>
-          <span id="wall-info">Draw Pile: --</span>
-        </div>
-        <div id="discard-top"    class="discard-zone dz-top"></div>
-        <div id="discard-right"  class="discard-zone dz-right"></div>
-        <div id="discard-bottom" class="discard-zone dz-bottom"></div>
-        <div id="discard-left"   class="discard-zone dz-left"></div>
+  <footer id="my-area">
+    <div id="action-bar">
+      <div class="seat-head"><div id="player-name-bar" class="player-name-label"></div><span id="action-bottom" class="seat-action hidden"></span></div>
+      <div id="my-clock" class="idle"><em></em><span></span></div>
+      <div id="action-buttons">
+        <button id="btn-win" class="action-btn win-btn hidden">Win</button>
+        <button id="btn-discard" class="action-btn discard-btn hidden">Discard</button>
+        <div id="self-panel" style="display:contents"></div>
+        <div id="claim-panel" style="display:contents"></div>
       </div>
     </div>
-    <div id="player-right" class="player-area"></div>
-
-  </div>
-
-  <div id="action-bar">
-    <div id="action-buttons">
-      <button id="btn-win" class="action-btn win-btn hidden">🏆 Win!</button>
-      <div id="self-panel" style="display:contents"></div>
-      <div id="claim-panel" style="display:contents"></div>
-    </div>
-  </div>
-  <div id="dock"></div>
+    <div id="dock"></div>
+  </footer>
 </div>
-
-<div id="label-top"    class="player-name-label"></div>
-<div id="label-bottom" class="player-name-label"></div>
-<div id="label-left"   class="player-name-label"></div>
-<div id="label-right"  class="player-name-label"></div>
-<div id="player-name-bar" class="player-name-label"></div>
 
 <div id="chat-msg-bottom" class="player-chat-msg"></div>
 <div id="chat-msg-top"    class="player-chat-msg"></div>
 <div id="chat-msg-left"   class="player-chat-msg"></div>
 <div id="chat-msg-right"  class="player-chat-msg"></div>
 
-<!-- Floating layer for action bubbles over seats (never cleared by render) -->
-<div id="bubble-layer"></div>
-
 <div id="chat-widget" class="chat-widget collapsed">
   <div class="chat-panel" id="chat-body">
     <div class="chat-log" id="chat-log"></div>
     <div class="emoji-bar" id="emoji-bar"></div>
     <div class="chat-input-row">
-      <input type="text" id="chat-input" maxlength="200" placeholder="Say something…" autocomplete="off">
-      <button class="btn btn-secondary" id="chat-send" style="flex:0 0 auto;padding:8px 12px">Send</button>
+      <input type="text" id="chat-input" maxlength="200" placeholder="Say something" aria-label="Chat message" autocomplete="off">
+      <button class="btn btn-secondary btn-small" id="chat-send">Send</button>
     </div>
   </div>
-  <button id="chat-toggle" class="chat-toggle">💬 Chat</button>
 </div>
 
 <div id="game-over" class="hidden">
   <div id="game-over-card">
-    <h2 id="game-over-title">Game Over</h2>
+    <h2 id="game-over-title">Hand over</h2>
     <div id="game-over-msg"></div>
     <div id="game-over-detail"></div>
     <div id="final-standings" class="hidden"></div>
-    <div class="btn-row" style="justify-content:center;gap:12px;flex-wrap:wrap">
-      <button class="btn btn-primary vote-btn hidden" id="btn-next-hand"><span class="vote-label">Next Hand</span><span class="vote-count" id="next-count"></span></button>
-      <button class="btn btn-secondary vote-btn hidden" id="btn-vote-end"><span class="vote-label">End Match</span><span class="vote-count" id="end-count"></span></button>
-      <button class="btn btn-secondary hidden" id="btn-lobby">Back to Lobby</button>
+    <div class="btn-row">
+      <button class="btn btn-primary vote-btn hidden" id="btn-next-hand"><span class="vote-label">Next hand</span><span class="vote-count" id="next-count"></span></button>
+      <button class="btn btn-secondary vote-btn hidden" id="btn-vote-end"><span class="vote-label">End match</span><span class="vote-count" id="end-count"></span></button>
+      <button class="btn btn-secondary hidden" id="btn-lobby">Back to room</button>
     </div>
   </div>
 </div>

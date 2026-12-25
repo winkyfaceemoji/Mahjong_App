@@ -7,11 +7,17 @@ paths:
 
 # 2D board client
 
-- Name labels are fixed-position divs anchored by JS outside the player-area DOM
-  (ADR 0008); chat and action bubbles anchor to the inner edge of the rotated side
-  label strip. Don't move labels back into the board grid.
-- The action bar is a fixed overlay that `positionToken()` moves together with the
-  turn puck (ADR 0009). Changing puck placement means moving the bar too.
+- The board is a CSS grid with no overlays (ADR 0010). Side piles span the full height of
+  `#center` on purpose: with 21 discards each they don't fit in the middle row.
+- Tile sizes come from `--tw` (everything outside the hand) and `--dock-tile-w` (the
+  hand), set on `#game-wrap` per breakpoint. `#center.crowded` shrinks `--tw` on phones
+  once a pile passes 12.
+- On phones the page grows and scrolls when a hand has many melds. Don't put back a fixed
+  height: it makes the seats overlap the table.
+- `repeat()` is invalid in a `grid-template` shorthand that names areas. The browser drops
+  the whole rule silently.
+- The server announces our own rejoin as `playerReconnected` before the first
+  `gameUpdate`, so notices are skipped until `gameState` exists.
 - `style.css` holds the 2D-only `.hand-dock--spread` grid that the shared dock relies
   on; see the hand-dock rule before touching it.
 - No Shuffle button in the dock (ADR 0007). Hand order comes from Sort Hand

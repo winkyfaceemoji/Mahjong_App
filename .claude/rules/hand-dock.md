@@ -14,8 +14,12 @@ paths:
   on `.hand-dock--spread`.
 - In `spread`, the left side cluster is appended even when empty so the centre group
   stays in the middle grid column. Removing it lets the hand drift off-centre.
-- The grid's `column-gap: 40px` is chosen to exceed the hover lift/spread reach so the
-  popout never crowds the flanking clusters.
+- The grid's `column-gap` must exceed the hover spread reach (16px) so the popout never
+  crowds the flanking clusters.
+- On phones the hand wraps to two lines. The hover picker and the drag placeholder both
+  take the pointer's Y as well as X for this.
+- `.can-drag` needs `touch-action: none`, or the browser takes the touch for scrolling
+  and cancels the drag. Hover is skipped for touch pointers.
 - `bare` (3D) returns right after the tile row: no header, flowers, melds, or
   controls, so passing organize/reorder/toggle callbacks with `bare` does nothing. 3D
   uses hotkeys instead (`o` sort, `u` shuffle).
@@ -40,7 +44,8 @@ paths:
   already has it last**. After a manual drag or sort the server returns the hand in the
   player's order, and the dock honours that instead of forcing the tile right.
 - In 2D, a single click only selects (and emits `selectTile`, which the server's
-  timeout auto-discard honours). Discard goes through `onDiscard`: drag over `#center`
-  or double-click, depending on the drag toggle.
+  timeout auto-discard honours). Discard goes through `onDiscard` (drag over `#center`
+  or double-click, depending on the toggle) or the Discard button in `game.html`, which
+  appears once a tile is selected and is the main way to discard on a phone.
 - No DOM tests exist for the dock; hover geometry and layout are verified visually in
   the browser.

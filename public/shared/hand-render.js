@@ -120,16 +120,15 @@ export function buildHandDock({
     controlsEl = document.createElement('div'); controlsEl.className = 'hand-dock-controls';
     if (onToggleDrag) {
       const dragBtn = ctrlBtn(
-        dragToDiscard ? 'Drag to Discard' : 'Double Click to Discard',
+        dragToDiscard ? 'Discard by dragging' : 'Discard by double-click',
         dragToDiscard
-          ? 'Drag to discard is ON — drag a tile onto the center table to discard it. Click to switch to double-click mode.'
-          : 'Drag to discard is OFF — double-click a tile to discard it. Click to switch to drag mode.',
+          ? 'Drag a tile onto the table to discard it. Click to switch to double-click.'
+          : 'Double-click a tile to discard it. Click to switch to dragging.',
         onToggleDrag
       );
-      if (dragToDiscard) dragBtn.classList.add('active');
       controlsEl.appendChild(dragBtn);
     }
-    if (onOrganize) controlsEl.appendChild(ctrlBtn('↕ Sort Hand', 'Auto-sort your hand', onOrganize));
+    if (onOrganize) controlsEl.appendChild(ctrlBtn('Sort hand', 'Auto-sort your hand', onOrganize));
   }
 
   if (spread) {
@@ -162,11 +161,15 @@ export function buildHandDock({
 // row is position:relative, so a tile's offsetLeft is measured from the row's edge.
 function attachSeamlessHover(row) {
   let last = null;
-  const pick = (clientX) => {
-    const tiles = [];
-    for (const t of row.children) if (t.classList && t.classList.contains('tile')) tiles.push(t);
-    if (!tiles.length) return null;
-    const x = clientX - row.getBoundingClientRect().left; // pointer X in the row's space
+  const pick = (clientX, clientY) => {
+    const all = [...row.children].filter(t => t.classList.contains('tile'));
+    if (!all.length) return null;
+    const box = row.getBoundingClientRect();
+    const x = clientX - box.left, y = clientY - box.top; // pointer in the row's space
+    // On a phone the hand wraps to two lines: only consider the line nearest the pointer.
+    const lineDist = t => Math.abs(y - (t.offsetTop + t.offsetHeight / 2));
+    const line = all.reduce((a, b) => (lineDist(b) < lineDist(a) ? b : a)).offsetTop;
+    const tiles = all.filter(t => t.offsetTop === line);
     const lastTile = tiles[tiles.length - 1];
     // Outside the tiles' span (in the empty margin beside the hand) → no tile hovered.
     if (x < tiles[0].offsetLeft || x >= lastTile.offsetLeft + lastTile.offsetWidth) return null;
@@ -180,8 +183,9 @@ function attachSeamlessHover(row) {
     return best;
   };
   row.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;              // no hover on touch
     if (row.classList.contains('row-dragging')) return; // suppress hover during drag
-    const t = pick(e.clientX);
+    const t = pick(e.clientX, e.clientY);
     if (t === last) return;
     if (last) last.classList.remove('is-hover');
     if (t) t.classList.add('is-hover');
@@ -214,13 +218,17 @@ function attachDragReorder(row, { onReorder, onDiscard } = {}) {
     }
 
     // Move the placeholder (the visible gap) to the correct insertion slot
-    function movePlaceholder(cx) {
-      if (!placeholder) return;
-      let insertBefore = null;
-      for (const t of otherTiles()) {
-        const r = t.getBoundingClientRect();
-        if (cx < r.left + r.width / 2) { insertBefore = t; break; }
-      }
+    function movePlaceholder(cx, cy) {
+      if (!placeholder || !otherTiles().length) return;
+      // Pick the line nearest the pointer first (the hand wraps on phones), then the slot
+      // on it by X alone, so drifting above or below the tiles doesn't change the slot.
+      const tiles = otherTiles();
+      const box = new Map(tiles.map(t => [t, t.getBoundingClientRect()]));
+      const dist = t => Math.abs(cy - (box.get(t).top + box.get(t).height / 2));
+      const top = box.get(tiles.reduce((a, b) => (dist(b) < dist(a) ? b : a))).top;
+      const line = tiles.filter(t => Math.abs(box.get(t).top - top) < 2);
+      const insertBefore = line.find(t => cx < box.get(t).left + box.get(t).width / 2)
+        || tiles[tiles.indexOf(line[line.length - 1]) + 1];
       if (insertBefore) row.insertBefore(placeholder, insertBefore);
       else              row.appendChild(placeholder);
     }
@@ -262,7 +270,7 @@ function attachDragReorder(row, { onReorder, onDiscard } = {}) {
       const overCenter = !!under?.closest('#center');
       document.getElementById('center')?.classList.toggle('drag-over', overCenter);
 
-      if (!overCenter && onReorder) movePlaceholder(e2.clientX);
+      if (!overCenter && onReorder) movePlaceholder(e2.clientX, e2.clientY);
     }
 
     function onUp(e2) {

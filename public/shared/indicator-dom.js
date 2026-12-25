@@ -62,7 +62,7 @@ export function buildDiscardPanel() {
 
 // Stateful controller: reveal-every-discard + min-dwell + claim/rob upgrade. Shared by
 // both clients so behaviour is identical. Self-ticks at 80ms while visible.
-export function makeDiscardController({ onBoardHalo } = {}) {
+export function makeDiscardController() {
   const panel = buildDiscardPanel();
   let cur = null;       // { id, tile, caption }
   let claim = null;     // { clock, action, onClaim, ambiguous } | null
@@ -86,7 +86,7 @@ export function makeDiscardController({ onBoardHalo } = {}) {
 
   function clear() {
     cur = null; claim = null; stop();
-    panel.hide(); onBoardHalo && onBoardHalo(false, 0, RAMP.full);
+    panel.hide();
   }
 
   function render() {
@@ -97,12 +97,10 @@ export function makeDiscardController({ onBoardHalo } = {}) {
       const color = rampColor(frac);
       panel.update({ tile: cur.tile, frac, color, seconds: secondsLeft(left),
         caption: cur.caption, claimable: true });
-      onBoardHalo && onBoardHalo(true, frac, color);
       if (left <= 0) claim = null;     // window ended → fall back to plain reveal
     } else {
       panel.update({ tile: cur.tile, frac: 0, color: RAMP.full, seconds: '',
         caption: cur.caption, claimable: false });
-      onBoardHalo && onBoardHalo(false, 0, RAMP.full);
       if (now() - shownAt >= TIMING.discardRevealMs) { cur = null; panel.hide(); stop(); }
     }
   }
@@ -137,24 +135,5 @@ export function makeDiscardController({ onBoardHalo } = {}) {
     },
     // Drop the reveal immediately (e.g. game over — no stale tile lingering).
     hide: clear,
-  };
-}
-
-// 2D turn-token: a puck with a conic pie-dial. setSlideMs drives the glide duration.
-export function buildToken() {
-  const el = document.createElement('div'); el.className = 'ind-token';
-  el.style.transitionDuration = TIMING.tokenSlideMs + 'ms';
-  const ring = document.createElement('div'); ring.className = 'ind-token-ring';
-  const num = document.createElement('div'); num.className = 'ind-token-num';
-  el.append(ring, num);
-  return {
-    el,
-    update({ frac, color, seconds }) {
-      ring.style.setProperty('--frac', frac);
-      ring.style.setProperty('--col', color);
-      num.textContent = seconds;
-    },
-    setIdle(idle) { el.classList.toggle('idle', idle); },
-    setSlideMs(ms) { el.style.transitionDuration = ms + 'ms'; },
   };
 }
