@@ -13,8 +13,8 @@ and the project layout table are in `README.md`.
 - `npm run dev`: nodemon auto-restart.
 - `npm test`: every unit suite, then the end-to-end suites, sequentially. Run a single
   suite with `node test/<name>.js`.
-- `scripts/smoke`: start the real server, load every page and its assets, and play a hand
-  over the socket. Run it after any change. It doesn't open a browser.
+- `scripts/smoke`: start the real server, load every page and its assets, run the lessons,
+  play a practice hand and a game with friends over the socket. Run it after any change. It doesn't open a browser.
 - Requires Node 24+ (`accounts.js` uses the built-in `node:sqlite`).
 
 ## Architecture in one breath
@@ -23,10 +23,13 @@ and the project layout table are in `README.md`.
   accounts, every socket event (ADR 0005).
 - `public/game.html` + `game.js`: default 2D client. `public/game3d.html` +
   `public/js3d/`: 3D client. Both speak the identical protocol.
+- `public/learn.js` + `learn.css`: home screen, the lesson plan. `public/coach.js`: advice
+  and review at practice tables (2D only).
 - `public/shared/`: DOM/logic shared by both clients (hand dock, indicators,
   rules-client). ES modules (`package.json` `"type": "module"`).
 - Pure, dependency-free cores (`public/js3d/lib/`, `public/shared/indicator-core.js`,
-  `status-core.js`, `rules-client.js`) exist so browser logic can be unit-tested under plain `node`.
+  `coach-core.js`, `lesson-core.js`, `status-core.js`, `rules-client.js`) exist so browser logic can be
+  unit-tested under plain `node`.
 
 ## Conventions
 
@@ -42,7 +45,7 @@ and the project layout table are in `README.md`.
 ## Project-wide gotchas
 
 - E2E/timing suites (`e2e.js`, `two-humans.e2e.js`, `vote.test.js`, `timers.test.js`,
-  `pace.test.js`) each spawn their own server on fixed ports 3100-3103 (`vote` and
+  `pace.test.js`, `practice.test.js`) each spawn their own server on fixed ports 3100-3104 (`vote` and
   `pace` share 3103). Don't run them in parallel, and stop any dev server holding
   those ports.
 - Rooms and login sessions are in memory; a restart clears rooms and logs everyone
@@ -71,3 +74,4 @@ and the project layout table are in `README.md`.
 - [0006](docs/adr/0006-flowers-auto-replace-on-draw.md) Flowers auto-replace on draw (manual declaration reverted)
 - [0007](docs/adr/0007-shuffle-button-removed.md) Shuffle button removed from the 2D dock
 - [0010](docs/adr/0010-2d-board-laid-out-by-css.md) 2D board laid out by CSS grid; name tags and actions in the flow, no overlays
+- [0011](docs/adr/0011-lesson-plan-is-home.md) The lesson plan is home; help fades out; one core for coach, lessons and bots

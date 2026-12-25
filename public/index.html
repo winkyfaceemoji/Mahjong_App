@@ -8,13 +8,16 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#1a6b35">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="shared/hand-dock.css">
+  <link rel="stylesheet" href="learn.css">
 </head>
 <body>
-<div class="lobby-wrap">
+<div id="section-learn" class="hidden"></div>
+<div class="lobby-wrap hidden" id="lobby-wrap">
   <main class="lobby-card entry-card" id="section-join">
     <div class="lobby-tiles" aria-hidden="true"><img src="/assets/tiles2d/man1.png" alt=""><img src="/assets/tiles2d/pin1.png" alt=""><img src="/assets/tiles2d/dragon_green.png" alt=""><img src="/assets/tiles2d/dragon_red.png" alt=""></div>
-    <h1>Mahjong</h1>
-    <p class="muted">Hong Kong style, for four players</p>
+    <h1>Play with friends</h1>
+    <p class="muted">Make a room, or join one with a code</p>
 
     <!-- Step 1: log in (saves your balance) or continue as a guest -->
     <div id="entry">
@@ -44,6 +47,7 @@
       <button class="btn btn-secondary btn-wide" id="btn-join">Join room</button>
       <button class="btn btn-ghost btn-wide" id="btn-switch">Use a different name</button>
     </div>
+    <button class="btn btn-ghost btn-wide" id="btn-lessons">Back to lessons</button>
   </main>
 
   <main class="room hidden" id="section-lobby">
@@ -119,7 +123,8 @@
           <div id="rules-panel" class="hidden">
             <div id="rules-editor"></div>
             <div class="btn-row">
-              <button class="btn btn-secondary btn-small" id="btn-save-ruleset">Save as…</button>
+              <input type="text" id="ruleset-name" class="cfg-control" maxlength="40" placeholder="Name these rules" aria-label="Name these rules" autocomplete="off">
+              <button class="btn btn-secondary btn-small" id="btn-save-ruleset">Save</button>
               <a class="btn btn-ghost btn-small" href="/sandbox.html" target="_blank" rel="noopener">Try rules in the sandbox</a>
             </div>
             <div id="rules-save-msg" role="status"></div>
@@ -152,6 +157,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ruleset-editor.js"></script>
 <script src="chat.js"></script>
+<script type="module" src="learn.js"></script>
 <script>
 const socket = io();
 let myIndex = null;
@@ -185,7 +191,15 @@ function gamePage() { return localStorage.getItem('mahjong3d') === '1' ? '/game3
   cb.addEventListener('change', () => localStorage.setItem('mahjong3d', cb.checked ? '1' : '0'));
 })();
 
+// Which screen is up: the lesson plan (home), or the friends pages (join form / room).
+function showHome(home) {
+  $('section-learn').classList.toggle('hidden', !home);
+  $('lobby-wrap').classList.toggle('hidden', home);
+}
+window.showFriends = () => { showHome(false); $('player-name').focus(); };
+
 function showLobby() {
+  showHome(false);
   $('room-code-display').textContent = myCode;
   $('section-join').classList.add('hidden');
   $('section-lobby').classList.remove('hidden');
@@ -210,7 +224,7 @@ function updateHostControls() {
 let rulesEditor = null, currentRuleset = null, rulesEditorSeeded = false, setRulesetTimer = null;
 const MODE_LABEL = { 'hk-doubling': 'HK Doubling', 'hk-grouped': 'HK Grouped', 'mcr-additive': 'MCR Additive' };
 function renderRulesSummary(rs) {
-  if (rs) $('rules-summary').textContent = `${rs.name || 'Custom'} (${MODE_LABEL[rs.mode] || rs.mode})`;
+  if (rs) $('rules-summary').textContent = `${rs.name || 'Custom'} (${MODE_LABEL[rs.mode] || rs.mode})${rs.mode !== 'mcr-additive' && rs.hk?.minFaan ? `, at least ${rs.hk.minFaan} faan to win` : ''}`;
 }
 (async function initRulesEditor() {
   try {
@@ -231,8 +245,9 @@ $('btn-rules').addEventListener('click', () => {
 });
 $('btn-save-ruleset').addEventListener('click', () => {
   if (!rulesEditor) return;
-  const name = prompt('Save this ruleset to your account as:');
-  if (name) socket.emit('saveRuleset', { name, ruleset: rulesEditor.getRuleset() });
+  const name = $('ruleset-name').value.trim();
+  if (!name) { $('rules-save-msg').textContent = 'Type a name first.'; $('ruleset-name').focus(); return; }
+  socket.emit('saveRuleset', { name, ruleset: rulesEditor.getRuleset() });
 });
 socket.on('rulesetSaved', res => { $('rules-save-msg').textContent = res.ok ? 'Saved to your account.' : (res.error || 'Could not save.'); });
 socket.on('rulesetList', res => { if (rulesEditor && res.ok) rulesEditor.setSavedPresets(res.rulesets || []); });
@@ -241,6 +256,7 @@ socket.on('rulesetList', res => { if (rulesEditor && res.ok) rulesEditor.setSave
 // Reads sessionStorage fresh on every (re)connect so creds are never stale.
 function tryRejoin() {
   const s = JSON.parse(sessionStorage.getItem('mahjong') || '{}');
+  if (s.practice) { clearSession(); showHome(true); return; } // left a practice table
   if (s.code && s.token) {
     myCode = s.code;
     myToken = s.token;
@@ -265,6 +281,7 @@ socket.on('rejoinError', () => {
   $('section-lobby').classList.add('hidden');
   $('section-join').classList.remove('hidden');
   if (!account && !myName) showEntry();
+  showHome(!inviteCode);
 });
 
 socket.on('identityUpdate', ({ playerIndex, isHost: host }) => {
@@ -447,10 +464,13 @@ socket.on('leftRoom', () => {
 // ── Share / invite link ───────────────────────────────────────────────────
 // Pre-fill the join code from an invite link like  http://host:3000/?code=ABCD
 const inviteCode = new URLSearchParams(location.search).get('code');
-if (inviteCode) {
+if (inviteCode) {   // joining is the main action here
+  $('btn-join').classList.replace('btn-secondary', 'btn-primary');
+  $('btn-create').classList.replace('btn-primary', 'btn-secondary');
   $('room-code-input').value = inviteCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-  $('player-name').focus();
-}
+  showFriends();
+} else if (!sessionStorage.getItem('mahjong')) showHome(true); // else tryRejoin decides
+$('btn-lessons').addEventListener('click', () => { window.showPlan(); showHome(true); });
 
 function flashCopied() {
   const el = $('copy-confirm');

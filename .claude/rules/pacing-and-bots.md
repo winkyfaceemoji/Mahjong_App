@@ -47,8 +47,13 @@ paths:
 
 ## Bots
 
-- `botTiming` is locked to ~300 ms when at most one human is connected, so a passive
-  solo player's game still moves; multiplayer uses `BOT_DELAY_MS`.
+- `botTiming` is locked to ~1 s (`SOLO_BOT_MS`, 900) when at most one human is connected,
+  so a learner can follow; it was 300 ms before the lesson plan. Multiplayer uses
+  `BOT_DELAY_MS`. Suites that play solo hands set `SOLO_BOT_MS` low.
+- Levels: easy throws a random tile 12% of the time and passes 60% of claims; normal
+  discards by tile usefulness; hard uses `rankDiscards` from `coach-core.js`. Normal and
+  hard claim only when it brings them closer. Measured over 400 hands (easy, normal,
+  hard, normal): 26 / 75 / 196 / 97 wins. Keep that order if you retune.
 - `bot.js` is pure decision logic with no socket or room access; keep it that way.
 
 ## Tests

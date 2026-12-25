@@ -102,7 +102,10 @@ const REACT_TIMER_MIN = 1, REACT_TIMER_MAX = 15;
 // Present players are never rushed while the clock is off. Env-tunable (tests lower it).
 const DISCONNECT_FALLBACK_MS = Number(process.env.DISCONNECT_FALLBACK_MS) || 30000;
 
-const reactWindowMs = room => (room.reactTimer || DEFAULT_REACT_TIMER) * 1000;
+// reactTimer 0 = no clock, honoured only with one human at the table (practice), so
+// nobody can hold up a game with friends.
+const reactWindowMs = room => room.reactTimer === 0 && room.players.filter(p => !p.isBot).length <= 1
+  ? 0 : (room.reactTimer || DEFAULT_REACT_TIMER) * 1000;
 
 function clampTurnTimer(v) {
   const n = Math.round(Number(v));
@@ -112,6 +115,7 @@ function clampTurnTimer(v) {
 function clampReactTimer(v) {
   const n = Math.round(Number(v));
   if (!Number.isFinite(n)) return DEFAULT_REACT_TIMER;
+  if (Number(v) === 0) return 0;                                // no clock (see reactWindowMs)
   return Math.min(REACT_TIMER_MAX, Math.max(REACT_TIMER_MIN, n)); // 1..15
 }
 
@@ -151,11 +155,11 @@ function publicRoom(room) {
   };
 }
 
-// Order a player's OWN hand for sending: deal/draw order by default, or in their
-// saved custom order (handOrder) with any new tiles appended on the right.
+// Order a player's OWN hand for sending: sorted with the just-drawn tile last by default,
+// or in their saved custom order (handOrder) with any new tiles appended on the right.
 // The client additionally gaps the just-drawn tile (drawnId) on the far right.
-function orderedHandFor(p) {
-  if (!p.handOrder) return [...p.hand];
+function orderedHandFor(p, drawnId) {
+  if (!p.handOrder) return [...sortTiles(p.hand.filter(t => t.id !== drawnId)), ...p.hand.filter(t => t.id === drawnId)];
   const pos = new Map(p.handOrder.map((id, i) => [id, i]));
   return [...p.hand].sort((a, b) =>
     (pos.has(a.id) ? pos.get(a.id) : Infinity) - (pos.has(b.id) ? pos.get(b.id) : Infinity));
@@ -174,12 +178,13 @@ function gameStateFor(room, playerIndex) {
       seatWind: p.seatWind,
       isBot: !!p.isBot,
       handCount: p.hand.length,
-      hand: i === playerIndex ? orderedHandFor(p) : null,
+      hand: i === playerIndex ? orderedHandFor(p, g.drawnGapId) : null,
       melds: p.melds,
       flowers: p.flowers,
       connected: p.connected,
       points: p.points || 0,
     })),
+    handArranged: !!room.players[playerIndex]?.handOrder, // the player has moved tiles by hand
     wallCount: g.wall.length,
     discardPile: g.discardPile,
     currentTurn: g.currentTurn,
@@ -217,7 +222,7 @@ function autoDiscardTile(room, seat) {
   if (pending && pending.suit !== 'flower') return pending;
   let tile = room.game.drawnGapId ? p.hand.find(t => t.id === room.game.drawnGapId) : null;
   if (!tile || tile.suit === 'flower') {
-    const ordered = orderedHandFor(p).filter(t => t.suit !== 'flower');
+    const ordered = orderedHandFor(p, room.game.drawnGapId).filter(t => t.suit !== 'flower');
     tile = ordered.length ? ordered[ordered.length - 1] : (p.hand[p.hand.length - 1] || null);
   }
   return tile;
@@ -387,6 +392,10 @@ function endGame(room, result) {
     });
   }
   result.totals = room.players.map(p => p.points || 0);
+  if (result.winner != null) {   // the hand-over screen shows what won
+    const w = room.players[result.winner];
+    result.winnerHand = { hand: sortTiles(w.hand), melds: w.melds };
+  }
   result.roundWind = WINDS[room.roundWind || 0];
   room.lastResult = result;
 
@@ -591,7 +600,7 @@ function processClaims(room) {
           opt.every(t => t.id === g.lastDiscard.id || chowIds.has(t.id)));
       if (validChow) {
         p.hand = p.hand.filter(t => !handTiles.includes(t));
-        p.melds.push({ type: 'chow', tiles: [...handTiles, g.lastDiscard] });
+        p.melds.push({ type: 'chow', tiles: sortTiles([...handTiles, g.lastDiscard]) });
         announceAction(room, pi, 'chow', [...handTiles, g.lastDiscard]);
         g.discardPile.pop();
         g.currentTurn = pi;
@@ -685,11 +694,12 @@ function openRobWindow(room, seat, tile, meldIndex) {
   g.robKong = { seat, tile, meldIndex };
   g.claims = {};
   g.passes = new Set();
-  g.claimDeadline = Date.now() + reactWindowMs(room);
+  const windowMs = reactWindowMs(room);
+  g.claimDeadline = windowMs ? Date.now() + windowMs : null;
   if (g.claimTimeout) clearTimeout(g.claimTimeout);
-  g.claimTimeout = setTimeout(() => {
+  g.claimTimeout = windowMs && setTimeout(() => {
     if (rooms[room.code] === room && room.game === g && g.phase === 'rob') resolveRob(room);
-  }, reactWindowMs(room));
+  }, windowMs);
   broadcast(room);
 }
 
@@ -785,12 +795,13 @@ function doDiscard(room, playerIndex, tileId) {
   g.phase = 'claim';
   g.claims = {};
   g.passes = new Set();
-  g.claimDeadline = Date.now() + reactWindowMs(room);
+  const windowMs = reactWindowMs(room);
+  g.claimDeadline = windowMs ? Date.now() + windowMs : null;
 
   if (g.claimTimeout) clearTimeout(g.claimTimeout);
-  g.claimTimeout = setTimeout(() => {
+  g.claimTimeout = windowMs && setTimeout(() => {
     if (rooms[room.code] === room && room.game === g && g.phase === 'claim') processClaims(room);
-  }, reactWindowMs(room));
+  }, windowMs);
 
   // Fast / solo: auto-pass anyone who can't claim this tile BEFORE broadcasting, so a
   // window that resolves immediately (everyone auto-passed) never flashes a stale claim
@@ -882,12 +893,13 @@ function checkAllRespondedRob(room) {
 const BOT_DELAY = Number(process.env.BOT_DELAY_MS) || 700; // base "thinking" time
 
 // Per-room bot pacing. With ≤1 human actually connected (a solo game, or the only
-// player left after others dropped) the bots run at a locked, snappy ~300ms so the
-// lone player isn't kept waiting; multiplayer keeps the natural BOT_DELAY thinking
-// time. Not host-configurable.
+// player left after others dropped) the bots run at a locked ~1s: slow enough for a
+// learner to follow; multiplayer keeps the natural BOT_DELAY thinking time. Not
+// host-configurable (SOLO_BOT_MS is for tests).
+const SOLO_BOT_MS = Number(process.env.SOLO_BOT_MS) || 900;
 function botTiming(room) {
   const oneHuman = connectedHumans(room) <= 1;
-  return oneHuman ? { base: 300, jit: 120 } : { base: BOT_DELAY, jit: BOT_DELAY };
+  return oneHuman ? { base: SOLO_BOT_MS, jit: SOLO_BOT_MS / 3 } : { base: BOT_DELAY, jit: BOT_DELAY };
 }
 
 function scheduleBots(room) {
@@ -941,7 +953,7 @@ function botTakeTurn(room, playerIndex) {
     return;
   }
 
-  const tile = chooseDiscard(p.hand, p.difficulty, g.discardPile);
+  const tile = chooseDiscard(p.hand, p.difficulty, g.discardPile, { melds: p.melds, ruleset: room.ruleset });
   if (tile) doDiscard(room, playerIndex, tile.id);
 }
 
@@ -1125,6 +1137,8 @@ io.on('connection', (socket) => {
     // Room-wide refresh so peers immediately clear any stale "disconnected" status
     // (rejoin used to update only the rejoining socket). Also re-sends this player's hand.
     if (room.game) broadcast(room);
+    // A refresh on the hand-over screen: gameUpdate alone would leave a dead table.
+    if (room.state === 'finished' && room.lastResult) socket.emit('gameOver', room.lastResult);
     sendSceneSnapshot(socket, room, playerIndex);
   });
 
@@ -1292,9 +1306,7 @@ io.on('connection', (socket) => {
     const room = rooms[code];
     if (!room || playerIndex === undefined || !room.players[playerIndex]) return;
     const p = room.players[playerIndex];
-    // Save the sorted order explicitly so deal order remains the un-sorted default.
-    // Tiles not yet in handOrder (e.g. the just-drawn tile) fall to the end naturally.
-    p.handOrder = sortTiles(p.hand).map(t => t.id);
+    p.handOrder = null; // back to the default: sorted, drawn tile last
     if (room.game) broadcast(room);
   });
 

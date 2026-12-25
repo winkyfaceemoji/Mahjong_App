@@ -7,6 +7,9 @@ dependency-light vanilla-JS frontend.
 
 ## Features
 
+- **Lesson plan** — the home screen: nine short lessons (tiles, sets, patterns, decisions)
+  with endless questions, then practice tables where the help fades from advice every
+  turn, to hints on request, to none. A picture guide opens anywhere.
 - **Real-time multiplayer** — 4-player rooms with 4-letter codes; share a code or
   an invite link. Refreshing mid-game is safe: your seat is restored automatically
   (token-based rejoin).
@@ -25,7 +28,7 @@ dependency-light vanilla-JS frontend.
   per-room turn timer, a react-to-discard window, and a game pace (Realistic or Fast
   auto-pass).
 - **Quality-of-life** — chat with emoji + action notifications, a pinned hand dock
-  with sort and drag-to-reorder, a status line that says whose move it is, an every-discard reveal panel
+  that sorts itself, a status line that says whose move it is, an every-discard reveal panel
   with a claim countdown, and unanimous **Next Hand** / **End Match** votes between
   hands.
 

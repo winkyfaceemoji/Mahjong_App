@@ -67,6 +67,7 @@ export function makeDiscardController() {
   let cur = null;       // { id, tile, caption }
   let claim = null;     // { clock, action, onClaim, ambiguous } | null
   let shownAt = 0;
+  let held = false;     // I can claim it and there is no clock (practice): keep it up
   let timer = null;
   const now = () => Date.now();
 
@@ -101,7 +102,7 @@ export function makeDiscardController() {
     } else {
       panel.update({ tile: cur.tile, frac: 0, color: RAMP.full, seconds: '',
         caption: cur.caption, claimable: false });
-      if (now() - shownAt >= TIMING.discardRevealMs) { cur = null; panel.hide(); stop(); }
+      if (!held && now() - shownAt >= TIMING.discardRevealMs) { cur = null; panel.hide(); stop(); }
     }
   }
 
@@ -118,7 +119,7 @@ export function makeDiscardController() {
         // in-progress reveal finish its min-dwell instead of vanishing — render()'s dwell
         // branch then hides it and stops the 80ms timer. (Was a bare early-return that left a
         // stale tile + countdown + timer running until the dwell happened to elapse.)
-        claim = null;
+        claim = null; held = false;
         if (cur) render(); else clear();
         return;
       }
@@ -127,6 +128,7 @@ export function makeDiscardController() {
       claim = (c && c.clock) ? c : null;            // countdown whenever a window is live for us
       const clickable = !!(c && c.action && c.onClaim);
       const ambiguous = !!(c && c.ambiguous);
+      held = (clickable || ambiguous) && !c.clock;
       panel.el.classList.toggle('claimable', clickable);
       panel.el.classList.toggle('ind-ambiguous', ambiguous && !clickable);
       panel.el.onclick = clickable ? () => c.onClaim() : ambiguous ? flash : null;

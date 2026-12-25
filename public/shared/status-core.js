@@ -1,14 +1,9 @@
 // Pure, dependency-free wording for the 2D status line: what is happening and what the
 // local player should do. NO DOM, NO sockets. Unit-tested in Node (test/status-core.test.js).
 
-const SUIT_NAMES = { man: 'Character', pin: 'Dot', bam: 'Bamboo' };
-const cap = s => s[0].toUpperCase() + s.slice(1);
-
-export function tileName(tile) {
-  if (tile.suit === 'wind' || tile.suit === 'dragon') return `${cap(tile.value)} ${tile.suit}`;
-  const plural = tile.value === 1 || tile.suit === 'bam' ? '' : 's';
-  return `${tile.value} ${SUIT_NAMES[tile.suit]}${plural}`;
-}
+// Same names as the lessons and the coach.
+import { tileName } from './coach-core.js';
+export { tileName };
 
 // canAct = the local player has a claim (or a kong to rob) to answer.
 // Returns { text, act } where act means the local player has to do something.
@@ -21,9 +16,9 @@ export function statusLine(gs, myIndex, { canAct = false, canWin = false, respon
     // Won hand: the server has already cleared the tile, and gameOver follows.
     if (rob && !gs.robKong) return { text: 'Hand over', act: false };
     const text = rob
-      ? `${who(gs.robKong.seat)} added ${tileName(gs.robKong.tile)} to a kong`
-      : `${who(gs.lastDiscardPlayer)} discarded ${tileName(gs.lastDiscard)}`;
-    return canAct ? { text: `${text}: ${rob ? 'win with it' : 'claim it'} or pass`, act: true } : { text, act: false };
+      ? `${who(gs.robKong.seat)} added the ${tileName(gs.robKong.tile)} to a kong`
+      : `${who(gs.lastDiscardPlayer)} discarded the ${tileName(gs.lastDiscard)}`;
+    return canAct ? { text: `${text}: ${rob ? 'win with it' : 'take it'} or pass`, act: true } : { text: `${text}: waiting for the others`, act: false };
   }
   if (gs.currentTurn === myIndex) {
     return { text: `Your turn: ${canWin ? 'you can win, or discard a tile' : 'choose a tile to discard'}`, act: true };

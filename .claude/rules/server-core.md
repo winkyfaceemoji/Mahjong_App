@@ -28,6 +28,10 @@ host = seat 0), 0005 (server is the single source of truth), 0006 (flowers).
   and the account session token (`accounts.js`). Don't conflate them.
 - `rejoin` must re-attach `socket.data.account`, or a returning logged-in player is
   treated as a guest (loses saved-ruleset access).
+- A hand without `handOrder` is sent sorted with the drawn tile last. `organizeHand`
+  clears `handOrder`; `handArranged` tells the client whether to offer Sort.
+- `rejoin` re-sends `gameOver` when the hand is finished, or a refresh there would leave a
+  table with no buttons.
 - Rooms live only in memory; a restart clears every active room.
 
 ## Flowers and the drawn tile

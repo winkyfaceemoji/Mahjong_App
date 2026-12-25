@@ -2,6 +2,8 @@ import { makeTileEl as makeTile, buildHandDock } from '/shared/hand-render.js';
 import { liveClock, currentDiscard, timerFraction, secondsLeft, rampColor, localClaim } from '/shared/indicator-core.js';
 import { makeDiscardController } from '/shared/indicator-dom.js';
 import { statusLine, tileName } from '/shared/status-core.js';
+import { makeCoach } from '/coach.js';
+import { groupHand } from '/shared/coach-core.js';
 
 const socket = io();
 
@@ -11,12 +13,13 @@ function readSession() {
   catch (_) { return {}; }
 }
 
+const practice = readSession().practice || null; // which lesson step this table is, if any
+const coach = makeCoach(practice);
 let myIndex = null;
 let roomCode = null;
 let gameState = null;
 let selectedTileId = null;
 let claimResponded = false;
-let dragDiscardEnabled = localStorage.getItem('mj-drag-discard') !== 'false';
 
 const discardCtl = makeDiscardController();
 let clockTick = null;
@@ -41,12 +44,14 @@ function init() {
 
   document.getElementById('btn-win').addEventListener('click', () => socket.emit('declareWin'));
   document.getElementById('btn-next-hand').addEventListener('click', toggleNextVote);
-  document.getElementById('btn-vote-end').addEventListener('click', toggleEndVote);
-  document.getElementById('btn-lobby').addEventListener('click', () => socket.emit('returnToLobby'));
+  document.getElementById('btn-vote-end').addEventListener('click', practice ? coach.leave : toggleEndVote);
+  if (practice) {
+    document.querySelector('#btn-vote-end .vote-label').textContent = 'Back to lessons';
+    document.getElementById('btn-lobby').textContent = 'Back to lessons';
+  }
+  document.getElementById('btn-lobby').addEventListener('click', () => practice ? coach.leave() : socket.emit('returnToLobby'));
   document.getElementById('btn-discard').addEventListener('click', () => {
-    if (selectedTileId == null) return;
-    socket.emit('discard', { tileId: selectedTileId });
-    selectedTileId = null;
+    if (selectedTileId != null) discardTile(selectedTileId);
   });
   document.getElementById('last-discard').appendChild(discardCtl.el);
   MahjongChat.initChat(socket, { onAction: e => showSeatAction(e.seat, e.type) });
@@ -82,8 +87,16 @@ socket.on('rejoined', ({ playerIndex, state }) => {
 });
 
 socket.on('rejoinError', () => {
+  if (practice) sessionStorage.setItem('mj-note', 'The game restarted, so that hand is gone. Your progress is saved.');
   sessionStorage.removeItem('mahjong');
   window.location.href = '/';
+});
+
+socket.on('disconnect', () => {
+  const el = document.getElementById('status');
+  el.textContent = 'Connection lost. Trying to reconnect…';
+  el.classList.remove('act');
+  document.body.classList.add('offline');
 });
 
 socket.on('gameUpdate', state => {
@@ -91,6 +104,7 @@ socket.on('gameUpdate', state => {
   // A fresh game state means a new hand is in progress — clear any game-over overlay.
   const over = document.getElementById('game-over');
   if (over && !over.classList.contains('hidden')) { over.classList.add('hidden'); resetVotes(); }
+  document.body.classList.remove('offline');
   gameState = state;
   if (state.playerIndex != null) myIndex = state.playerIndex;
   // Reset response tracking when entering/leaving a claim or rob window
@@ -100,15 +114,18 @@ socket.on('gameUpdate', state => {
 });
 
 socket.on('gameOver', (result) => {
+  claimResponded = false; // a win or pass that ended this hand must not mute the next one
   resetVotes();   // a fresh hand-over screen starts with no votes cast
   const { type, winnerName, discarderName } = result;
   if (gameState) { gameState.phase = 'over'; render(); }
+  const wins = winnerName === 'You' ? 'You win' : `${winnerName} wins`; // practice names you "You"
   const msg = type === 'draw'   ? 'Draw: no tiles left in the wall' :
-              type === 'tsumo'  ? `${winnerName} won by drawing the winning tile` :
-                                  `${winnerName} won${discarderName ? ` on ${discarderName}'s discard` : ''}`;
+              type === 'tsumo'  ? `${wins} by drawing the winning tile` :
+                                  `${wins}${discarderName ? ` on ${discarderName === 'You' ? 'your' : `${discarderName}'s`} discard` : ''}`;
   document.getElementById('game-over-title').textContent = result.matchOver ? 'Match over' : 'Hand over';
   document.getElementById('game-over-msg').textContent = msg;
   renderScoreDetail(result);
+  coach.over(document.getElementById('game-over-detail'));
   if (result.matchOver) {
     showFinalStandings(result.standings);
     setOverButtons('matchOver');
@@ -135,13 +152,15 @@ socket.on('endVoteUpdate',  ({ voted, needed }) => { endTally  = { voted, needed
 
 socket.on('backToLobby', () => { window.location.href = '/'; });
 
+const gone = new Set(); // players this page has seen drop
 socket.on('playerDisconnected', ({ name }) => {
+  gone.add(name);
   showNotice(`${name} lost connection`);
 });
 
 socket.on('playerReconnected', ({ name }) => {
-  // Our own rejoin announces us too, before the first gameUpdate.
-  if (gameState && name !== gameState.players[myIndex]?.name) showNotice(`${name} is back`);
+  // Everyone "rejoins" when the game page opens, so only welcome back who left.
+  if (gone.delete(name)) showNotice(`${name} is back`);
 });
 
 // Rejected action (e.g. trying to win below the faan minimum).
@@ -177,8 +196,16 @@ function render() {
   driveClock(s);
   driveReveal(s);
   positionChatMsgDivs();
+  document.body.classList.toggle('bots-only', s.players.filter(p => !p.isBot).length < 2);
+  coach.render(s, myIndex, claimResponded);
 }
 
+// Every way to discard (second click, button, drag) ends here.
+function discardTile(tileId) {
+  coach.threw(tileId);
+  socket.emit('discard', { tileId });
+  selectedTileId = null;
+}
 
 function renderStatus(s) {
   const me = s.players[myIndex];
@@ -222,7 +249,19 @@ function renderScoreDetail(result) {
   const el = document.getElementById('game-over-detail');
   if (!el) return;
   el.innerHTML = '';
-  const { score, payments, totals } = result;
+  const { score, payments, totals, winnerHand } = result;
+
+  if (winnerHand) {   // show what won
+    const row = document.createElement('div');
+    row.className = 'won-hand';
+    const g = groupHand(winnerHand.hand), whole = g.almost.length || g.loose.length; // special hands stay in one row
+    [...winnerHand.melds.map(m => m.tiles), ...(whole ? [winnerHand.hand] : [...g.sets, ...g.pairs])].forEach(ts => {
+      const g = document.createElement('div'); g.className = 'meld';
+      ts.forEach(t => g.appendChild(makeTile(t, { small: true })));
+      row.appendChild(g);
+    });
+    el.appendChild(row);
+  }
 
   if (score) {
     const head = document.createElement('div');
@@ -346,30 +385,21 @@ function renderDock(pIdx, s) {
   document.getElementById('center')?.classList.toggle('discard-target', canDiscard);
   if (pIdx === undefined) { dock.replaceChildren(); return; }
   const p = s.players[pIdx];
-  const doDiscard = canDiscard ? (tileId) => {
-    socket.emit('discard', { tileId });
-    selectedTileId = null;
-  } : null;
   dock.replaceChildren(buildHandDock({
     player: p,
     drawnId: s.drawnId ?? null,
     selectedId: selectedTileId,
     canDiscard,
     isTurn: s.currentTurn === pIdx,
-    dragToDiscard: dragDiscardEnabled,
     onTileClick: canDiscard ? (id) => {
+      if (id === selectedTileId) { discardTile(id); return; } // second click discards it
       selectedTileId = id;
       socket.emit('selectTile', { tileId: id });
       render();
     } : null,
-    onOrganize: () => socket.emit('organizeHand'),
+    onOrganize: s.handArranged ? () => socket.emit('organizeHand') : null,
     onReorder: (ids) => socket.emit('reorderHand', { order: ids }),
-    onDiscard: doDiscard,
-    onToggleDrag: () => {
-      dragDiscardEnabled = !dragDiscardEnabled;
-      localStorage.setItem('mj-drag-discard', String(dragDiscardEnabled));
-      render();
-    },
+    onDiscard: canDiscard ? discardTile : null,
     layout: 'spread',
   }));
 }
@@ -448,7 +478,8 @@ function renderDiscards(s) {
     const zone = document.getElementById(`discard-${REL_POS[relSeat(tile.seat ?? 0)]}`);
     lastDiscardEl = zone.appendChild(makeTile(tile, { small: true }));
   });
-  if (lastDiscardEl) lastDiscardEl.classList.add('last-discard');
+  // Once someone takes the newest discard it leaves the pile, so nothing is ringed.
+  if (lastDiscardEl && s.discardPile.at(-1).id === s.lastDiscard?.id) lastDiscardEl.classList.add('last-discard');
   // Long piles get smaller tiles on phones (style.css).
   const longest = Math.max(...REL_POS.map(z => document.getElementById(`discard-${z}`).children.length));
   document.getElementById('center').classList.toggle('crowded', longest > 12);
@@ -602,6 +633,7 @@ function markClaimResponded(claimPanel) {
   if (sp) sp.innerHTML = '';
   renderStatus(gameState);
   driveClock(gameState);
+  coach.render(gameState, myIndex, true);
 }
 
 // ── Turn clock + discard reveal ──────────────────────────────────────────────
@@ -658,6 +690,7 @@ function driveReveal(s) {
       : { clock };   // everyone sees the countdown; only the eligible seat can act
   } else {
     tile = currentDiscard(s);
+    if (tile && s.discardPile?.at(-1)?.id !== tile.id) { discardCtl.hide(); return; } // taken
     const who = (s.lastDiscardPlayer != null) ? (s.players[s.lastDiscardPlayer]?.name || '') : '';
     caption = tile ? `${who} discarded` : '';
     if (tile && !claimResponded && me?.hand) {
@@ -690,20 +723,20 @@ function showSeatAction(seat, type) {
   chip._t = setTimeout(() => chip.classList.add('hidden'), 2500);
 }
 
-// Keep each open chat message next to its name tag and inside the window.
+// Chat messages sit in the free space beside a name tag, never over tiles: above the side
+// seats' tags, left of the top player's and mine. Long ones are cut; the chat has them whole.
 function positionChatMsgDivs() {
-  const GAP = 6, EDGE = 8;
+  const GAP = 8;
   LABEL_IDS.forEach((id, rel) => {
     const div = document.getElementById(`chat-msg-${REL_POS[rel]}`);
     if (!div.textContent) return;
-    const r = document.getElementById(id).getBoundingClientRect();
+    const tag = document.getElementById(id).getBoundingClientRect();
+    const side = rel === 1 || rel === 3 || tag.left < 120;   // phones have no room on the left
+    const seat = rel ? document.getElementById(`player-${REL_POS[rel]}`).getBoundingClientRect() : tag;
+    div.style.maxWidth = `${side ? Math.max(110, seat.width) : Math.min(280, tag.left - 2 * GAP)}px`;
     const w = div.offsetWidth, h = div.offsetHeight;
-    const left = Math.min(innerWidth - w - EDGE, Math.max(EDGE, r.left));
-    div.style.left = left + 'px';
-    // Above the tag, unless that would cover the status line.
-    const headerBottom = document.getElementById('game-header').getBoundingClientRect().bottom;
-    const above = r.top - h - GAP;
-    div.style.top = (above < headerBottom ? r.bottom + GAP : above) + 'px';
+    div.style.left = `${side ? Math.min(innerWidth - w - GAP, tag.left) : tag.left - w - GAP}px`;
+    div.style.top = `${side ? Math.max(GAP, tag.top - h - 4) : tag.top + (tag.height - h) / 2}px`;
   });
 }
 
@@ -711,8 +744,9 @@ function showChatMsg(seat, text) {
   if (!gameState || myIndex == null) return;
   const div = document.getElementById(`chat-msg-${REL_POS[relSeat(seat)]}`);
   div.textContent = text;
-  div.style.display = 'block';
+  div.style.display = '';
+  div.classList.add('open');
   positionChatMsgDivs();
   clearTimeout(div._t);
-  div._t = setTimeout(() => { div.style.display = 'none'; div.textContent = ''; }, 5000);
+  div._t = setTimeout(() => { div.classList.remove('open'); div.textContent = ''; }, 5000);
 }

@@ -39,7 +39,6 @@ export function makeTileEl(tile, { small = false, selected = false, clickable = 
 export function buildHandDock({
   player, drawnId = null, selectedId = null, canDiscard = false, isTurn = false,
   onTileClick = null, onOrganize = null, onReorder = null, onDiscard = null,
-  dragToDiscard = true, onToggleDrag = null,
   layout = 'compact',
 } = {}) {
   const dock = document.createElement('div');
@@ -76,13 +75,10 @@ export function buildHandDock({
     el.dataset.tileId = String(tile.id);
     if (tile.id === drawnId && drawnIsServerLast) el.classList.add('just-drawn');
     if (onReorder) el.classList.add('can-drag');
-    if (!dragToDiscard && canDiscard && onDiscard) {
-      el.addEventListener('dblclick', (e) => { e.stopPropagation(); onDiscard(tile.id); });
-    }
     row.appendChild(el);
   });
   attachSeamlessHover(row);
-  if (onReorder) attachDragReorder(row, { onReorder, onDiscard: dragToDiscard ? onDiscard : null });
+  if (onReorder) attachDragReorder(row, { onReorder, onDiscard });
 
   // 3D 'bare': just the hand-tile bar — no header at all.
   if (bare) { dock.appendChild(row); return dock; }
@@ -116,19 +112,9 @@ export function buildHandDock({
     });
   }
   let controlsEl = null;
-  if (onOrganize || onToggleDrag) {
+  if (onOrganize) {
     controlsEl = document.createElement('div'); controlsEl.className = 'hand-dock-controls';
-    if (onToggleDrag) {
-      const dragBtn = ctrlBtn(
-        dragToDiscard ? 'Discard by dragging' : 'Discard by double-click',
-        dragToDiscard
-          ? 'Drag a tile onto the table to discard it. Click to switch to double-click.'
-          : 'Double-click a tile to discard it. Click to switch to dragging.',
-        onToggleDrag
-      );
-      controlsEl.appendChild(dragBtn);
-    }
-    if (onOrganize) controlsEl.appendChild(ctrlBtn('Sort hand', 'Auto-sort your hand', onOrganize));
+    controlsEl.appendChild(ctrlBtn('Sort hand', 'Auto-sort your hand', onOrganize));
   }
 
   if (spread) {

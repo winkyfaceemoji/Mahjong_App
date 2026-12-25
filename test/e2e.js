@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3100;
 const URL = `http://localhost:${PORT}`;
 
 const serverProc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, BOT_DELAY_MS: '30' },
+  env: { ...process.env, PORT, BOT_DELAY_MS: '30', SOLO_BOT_MS: '30' },
   stdio: 'ignore',
 });
 const cleanup = () => { try { serverProc.kill(); } catch {} };

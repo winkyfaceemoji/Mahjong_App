@@ -22,5 +22,11 @@ paths:
   on; see the hand-dock rule before touching it.
 - No Shuffle button in the dock (ADR 0007). Hand order comes from Sort Hand
   (`organizeHand`) and drag-to-reorder (`reorderHand`).
+- `#notice` sits in the header, an open chat narrows `#game-wrap`, and a side seat's claim
+  chip sits above its tag. All three used to cover tiles or names.
+- `playerReconnected` also fires for everyone when the game page opens, so "is back" shows
+  only for players this page saw drop.
+- Click selects, a second click on the same tile discards, and so do the Discard button and
+  dragging to `#center`. There is no mode switch.
 - Shared widgets (dock, indicators, rules helpers) come from `public/shared/`; change
   them there, not with 2D-only forks (ADR 0005).
