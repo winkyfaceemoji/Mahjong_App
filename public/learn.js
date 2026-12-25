@@ -13,7 +13,7 @@ function showPlan(error = '') {
   const card = (s, i) => {
     const p = progress[s.id], isNext = s === next;
     const state = isNext ? (p ? 'Try again' : 'Next') : p?.done ? 'Done' : '';
-    const best = p?.best ? (s.lesson ? `Best ${p.best} of ${ROUND}` : `Best ${p.best}% good throws`) : s.sub;
+    const best = p?.best ? (s.lesson ? `Best ${p.best} of ${ROUND}` : `Best ${p.best}% good discards`) : s.sub;
     const b = h('button', `step ${isNext ? 'next' : ''} ${p?.done ? 'done' : ''}`, h('span', 'step-pic', tileGroup(s.pic)),
       h('span', 'step-text', h('b', '', `${i + 1}. ${s.title}`), h('small', '', best)), state ? h('span', 'step-state', state) : null);
     b.type = 'button'; b.addEventListener('click', () => s.lesson ? showIntro(s) : startPractice(s, b));
@@ -41,7 +41,7 @@ function play(step, round) {
   let solved = false;
   const isHand = q.given === 'options', big = !q.options[0].tiles || q.options[0].tiles.length === 1;
   const opts = q.options.map((o, i) => {
-    const b = o.tiles ? h('button', 'opt-tile', ...o.tiles.map(t => tileEl(t, false))) : h('button', 'soft-btn opt-label', o.label);
+    const b = o.tiles ? h('button', 'opt-tile', ...o.tiles.map(t => tileEl(t, false))) : h('button', 'btn btn-secondary opt-label', o.label);
     b.type = 'button'; b.addEventListener('click', () => tap(i)); return b;
   });
   function tap(i) {

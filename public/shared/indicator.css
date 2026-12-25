@@ -1,24 +1,9 @@
-/* public/shared/indicator.css — shared styling for the turn token, the claim
-   perimeter halo, and the dock-styled bottom-right discard panel (2D + 3D). */
+/* public/shared/indicator.css — shared styling for the claim perimeter halo and
+   the discard panel (2D + 3D). The 2D board restyles the panel in style.css. */
 
 .ind-halo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
   pointer-events: none; overflow: visible; }
 .ind-halo-rect { fill: none; stroke-linecap: round; transition: stroke .2s linear; }
-
-/* Token — conic pie-dial puck. Transition DURATION is set by JS from TIMING.tokenSlideMs. */
-.ind-token { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none;
-  z-index: 6; transition-property: transform; transition-timing-function: cubic-bezier(.5,.05,.2,1); }
-.ind-token-ring { position: absolute; left: -33px; top: -33px; width: 66px; height: 66px;
-  border-radius: 50%;
-  background: conic-gradient(var(--col,#f0c040) calc(var(--frac,1)*360deg), rgba(255,255,255,.14) 0deg);
-  box-shadow: 0 4px 14px rgba(0,0,0,.5), 0 0 0 4px rgba(0,0,0,.25); }
-.ind-token-num { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-  width: 42px; height: 42px; border-radius: 50%; background: rgba(12,16,22,.8);
-  display: grid; place-items: center; font-size: 1.3rem; font-weight: 800; color: #fff;
-  font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
-.ind-token.idle { filter: grayscale(1); opacity: .5; }
-.ind-token.idle .ind-token-ring { background: rgba(255,255,255,.12); box-shadow: none; }
-.ind-token.idle .ind-token-num { display: none; }
 
 /* Bottom-right discard panel — mirrors the hand-dock look (hand-dock.css). The revealed
    tile is the centred hero; the claim countdown stacks beneath it, the caption last.

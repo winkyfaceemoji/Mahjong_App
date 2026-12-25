@@ -392,6 +392,10 @@ function endGame(room, result) {
     });
   }
   result.totals = room.players.map(p => p.points || 0);
+  if (result.winner != null) {   // the hand-over screen shows what won
+    const w = room.players[result.winner];
+    result.winnerHand = { hand: sortTiles(w.hand), melds: w.melds };
+  }
   result.roundWind = WINDS[room.roundWind || 0];
   room.lastResult = result;
 

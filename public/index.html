@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mahjong</title>
-  <link rel="icon" href="/icon.svg">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d0d0d">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="shared/hand-dock.css">
   <link rel="stylesheet" href="learn.css">
@@ -12,135 +14,140 @@
 <body>
 <div id="section-learn" class="hidden"></div>
 <div class="lobby-wrap hidden" id="lobby-wrap">
-  <div class="lobby-card" id="section-join">
-    <div class="lobby-title">Play with friends</div>
-    <div class="lobby-subtitle">Make a room or join one with a code</div>
+  <main class="lobby-card entry-card" id="section-join">
+    <div class="lobby-tiles" aria-hidden="true"><img src="/assets/tiles2d/man1.png" alt=""><img src="/assets/tiles2d/pin1.png" alt=""><img src="/assets/tiles2d/dragon_green.png" alt=""><img src="/assets/tiles2d/dragon_red.png" alt=""></div>
+    <h1>Play with friends</h1>
+    <p class="muted">Make a room, or join one with a code</p>
 
     <!-- Step 1: log in (saves your balance) or continue as a guest -->
     <div id="entry">
       <div class="form-group">
-        <label for="player-name">Your Name</label>
-        <input type="text" id="player-name" placeholder="Enter your name" maxlength="20" autocomplete="off">
+        <label for="player-name">Your name</label>
+        <input type="text" id="player-name" maxlength="20" autocomplete="off">
       </div>
       <div class="form-group">
-        <label for="pin-input">4-digit PIN <span style="opacity:0.6;font-weight:400">— saves your balance</span></label>
-        <input type="password" id="pin-input" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
-               style="letter-spacing:8px;text-align:center;font-size:1.2rem;font-weight:800">
+        <label for="pin-input">4-digit PIN <small>Saves your balance. Guests can skip it.</small></label>
+        <input type="password" id="pin-input" class="code-input" inputmode="numeric" maxlength="4" autocomplete="off">
       </div>
-      <button class="btn btn-primary" id="btn-login" style="width:100%;margin-bottom:8px">Log in / Sign up</button>
-      <button class="btn btn-ghost" id="btn-guest" style="width:100%">Play as guest</button>
-      <div class="error-msg" id="login-error"></div>
+      <div class="error-msg" id="login-error" role="alert"></div>
+      <button class="btn btn-primary btn-wide" id="btn-login">Log in or sign up</button>
+      <button class="btn btn-secondary btn-wide" id="btn-guest">Play as guest</button>
     </div>
 
     <!-- Step 2: create or join a room -->
     <div id="ready" class="hidden">
-      <div id="acct-banner" style="text-align:center;font-weight:700;margin-bottom:14px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.06)"></div>
-
-      <button class="btn btn-primary" id="btn-create" style="width:100%;margin-bottom:10px">Create Room</button>
-
-      <div class="divider">or join existing</div>
-
+      <div id="acct-banner"></div>
+      <button class="btn btn-primary btn-wide" id="btn-create">Create a room</button>
+      <div class="divider">or join a friend</div>
       <div class="form-group">
-        <label for="room-code-input">Room Code</label>
-        <input type="text" id="room-code-input" placeholder="4-letter code" maxlength="4" autocomplete="off"
-               style="text-transform:uppercase;letter-spacing:4px;font-weight:800;font-size:1.2rem;text-align:center">
+        <label for="room-code-input">Room code</label>
+        <input type="text" id="room-code-input" class="code-input" placeholder="ABCD" maxlength="4" autocomplete="off">
       </div>
-      <button class="btn btn-secondary" id="btn-join" style="width:100%">Join Room</button>
-
-      <div class="error-msg" id="error-msg"></div>
-      <button class="btn btn-ghost" id="btn-switch" style="width:100%;margin-top:10px;opacity:0.75;font-size:0.85rem">← Log out / switch</button>
+      <div class="error-msg" id="error-msg" role="alert"></div>
+      <button class="btn btn-secondary btn-wide" id="btn-join">Join room</button>
+      <button class="btn btn-ghost btn-wide" id="btn-switch">Use a different name</button>
     </div>
-    <button class="btn btn-ghost" id="btn-lessons" style="width:100%;margin-top:4px">Back to lessons</button>
-  </div>
+    <button class="btn btn-ghost btn-wide" id="btn-lessons">Back to lessons</button>
+  </main>
 
-  <div class="lobby-card hidden" id="section-lobby">
-    <div class="lobby-title" style="font-size:1.5rem;margin-bottom:4px">Room</div>
-    <div class="room-code-display" id="room-code-display">----</div>
-    <div class="room-code-hint">Share this code with friends</div>
-    <div class="btn-row" style="margin-bottom:6px">
-      <button class="btn btn-secondary" id="btn-copy-code">📋 Copy Code</button>
-      <button class="btn btn-secondary" id="btn-copy-link">🔗 Copy Link</button>
-    </div>
-    <div id="copy-confirm" class="hidden" style="color:#4caf50;font-size:0.82rem;font-weight:600;min-height:18px;margin-bottom:10px">Copied to clipboard!</div>
-
-    <ul class="players-list" id="players-list"></ul>
-
-    <div id="lobby-actions">
-      <div id="add-bot-row" class="hidden" style="display:flex;gap:8px;margin-bottom:10px">
-        <select id="bot-difficulty" title="New bot difficulty"
-                style="flex:0 0 auto;padding:10px;border-radius:8px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.4);color:#fff;font-weight:700;cursor:pointer;outline:none">
-          <option value="easy">Easy</option>
-          <option value="normal" selected>Normal</option>
-          <option value="hard">Hard</option>
-        </select>
-        <button class="btn btn-secondary" id="btn-add-bot" style="flex:1">🤖 Add Bot</button>
+  <main class="room hidden" id="section-lobby">
+    <header class="room-head">
+      <div>
+        <div class="muted">Room code</div>
+        <div class="room-code-display" id="room-code-display">----</div>
       </div>
-      <button class="btn btn-primary hidden" id="btn-start" style="width:100%">Start Game</button>
-      <div class="waiting-hint hidden" id="waiting-hint">Waiting for host to start...</div>
-      <details id="more-options">
-        <summary class="btn btn-secondary">More options</summary>
-        <div class="more-body">
-      <div id="match-length-row" class="cfg-row hidden" style="margin-bottom:10px">
-        <label for="match-length">Match length</label>
-        <select id="match-length" class="cfg-control">
-          <option value="4">Full (東南西北)</option>
-          <option value="2">East + South (東南)</option>
-          <option value="1">East only (東圈)</option>
-        </select>
+      <div class="room-share">
+        <span id="copy-confirm" class="hidden" role="status">Copied</span>
+        <button class="btn btn-secondary" id="btn-copy-code">Copy code</button>
+        <button class="btn btn-secondary" id="btn-copy-link">Copy invite link</button>
       </div>
-      <div id="match-length-info" class="hidden" style="font-size:0.82rem;opacity:0.85;margin-bottom:10px"></div>
-      <div id="timers-row" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+    </header>
+
+    <div class="room-cols">
+      <section class="lobby-card">
+        <h2>Players</h2>
+        <ul class="players-list" id="players-list"></ul>
+        <div id="add-bot-row" class="cfg-row hidden">
+          <label for="bot-difficulty">New bot</label>
+          <select id="bot-difficulty" class="cfg-control">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select>
+          <button class="btn btn-secondary btn-small" id="btn-add-bot">Add bot</button>
+        </div>
+
+        <h2>Chat</h2>
+        <div class="chat-panel" id="lobby-chat">
+          <div class="chat-log" id="chat-log"></div>
+          <div class="emoji-bar" id="emoji-bar"></div>
+          <div class="chat-input-row">
+            <input type="text" id="chat-input" maxlength="200" placeholder="Say something" aria-label="Chat message" autocomplete="off">
+            <button class="btn btn-secondary btn-small" id="chat-send">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="lobby-card" id="lobby-actions">
+        <h2>Match</h2>
+        <div id="match-length-row" class="cfg-row hidden">
+          <label for="match-length">Length</label>
+          <select id="match-length" class="cfg-control">
+            <option value="4">Full, 4 rounds</option>
+            <option value="2">East and South, 2 rounds</option>
+            <option value="1">East only, 1 round</option>
+          </select>
+        </div>
+        <div id="match-length-info" class="cfg-info hidden"></div>
+        <div id="timers-row" class="hidden">
+          <div class="cfg-row">
+            <label for="turn-timer">Turn timer</label>
+            <label class="cfg-off"><input type="checkbox" id="turn-timer-off">Off</label>
+            <input type="number" id="turn-timer" class="cfg-control cfg-num" min="3" max="60" step="1" value="15"><span class="unit">seconds</span>
+          </div>
+          <div class="cfg-row">
+            <label for="react-timer">Time to claim a discard</label>
+            <input type="number" id="react-timer" class="cfg-control cfg-num" min="1" max="15" step="1" value="15"><span class="unit">seconds</span>
+          </div>
+        </div>
+        <div id="timers-info" class="cfg-info hidden"></div>
+        <div id="pace-row" class="cfg-row hidden">
+          <label for="game-pace">Pace<small>Fast passes for you when you have no claim. Solo games are always fast.</small></label>
+          <select id="game-pace" class="cfg-control">
+            <option value="realistic">Realistic</option>
+            <option value="fast" selected>Fast</option>
+          </select>
+        </div>
+        <div id="pace-info" class="cfg-info hidden"></div>
+
+        <h2>Scoring</h2>
         <div class="cfg-row">
-          <label for="turn-timer">⏱ Turn timer (s)</label>
-          <input type="number" id="turn-timer" class="cfg-control cfg-num" min="3" max="60" step="1" value="15">
-          <label class="cfg-off">
-            <input type="checkbox" id="turn-timer-off" style="width:16px;height:16px;cursor:pointer">Off
-          </label>
+          <span id="rules-summary"></span>
+          <button class="btn btn-secondary btn-small hidden" id="btn-rules" aria-expanded="false" aria-controls="rules-panel">▸ Edit rules</button>
         </div>
-        <div class="cfg-row">
-          <label for="react-timer">⚡ React to discard (s)</label>
-          <input type="number" id="react-timer" class="cfg-control cfg-num" min="1" max="15" step="1" value="15">
+        <div id="rules-panel" class="hidden">
+          <div id="rules-editor"></div>
+          <div class="btn-row">
+            <input type="text" id="ruleset-name" class="cfg-control" maxlength="40" placeholder="Name these rules" aria-label="Name these rules" autocomplete="off">
+            <button class="btn btn-secondary btn-small" id="btn-save-ruleset">Save</button>
+            <a class="btn btn-ghost btn-small" href="/sandbox.html" target="_blank" rel="noopener">Try rules in the sandbox</a>
+          </div>
+          <div id="rules-save-msg" role="status"></div>
         </div>
-      </div>
-      <div id="timers-info" class="hidden" style="font-size:0.82rem;opacity:0.85;margin-bottom:10px"></div>
-      <div id="pace-row" class="cfg-row hidden" style="margin-bottom:10px">
-        <label for="game-pace" title="Solo games (1 human) are always fast">🏃 Pace <span style="opacity:0.6;font-weight:400">(multiplayer)</span></label>
-        <select id="game-pace" class="cfg-control">
-          <option value="realistic">Realistic</option>
-          <option value="fast" selected>Fast (auto-pass)</option>
-        </select>
-      </div>
-      <div id="pace-info" class="hidden" style="font-size:0.82rem;opacity:0.85;margin-bottom:10px"></div>
-      <div id="rules-summary" style="font-size:0.82rem;opacity:0.85;margin-bottom:10px"></div>
-      <button class="btn btn-secondary hidden" id="btn-rules" style="width:100%;margin-bottom:10px">⚙ Scoring Rules</button>
-      <div id="rules-panel" class="hidden" style="background:rgba(0,0,0,0.3);border:1px solid rgba(240,192,64,0.25);border-radius:10px;padding:10px;margin-bottom:10px;max-height:62vh;overflow:auto">
-        <div id="rules-editor"></div>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="btn btn-secondary" id="btn-save-ruleset" style="flex:1">💾 Save as…</button>
-          <a class="btn btn-ghost" href="/sandbox.html" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none">🧪 Sandbox</a>
-        </div>
-        <div id="rules-save-msg" style="font-size:0.78rem;opacity:0.85;min-height:16px;margin-top:4px"></div>
-      </div>
-      <label id="mode3d-row" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:0.85rem;cursor:pointer;user-select:none">
-        <input type="checkbox" id="mode3d-toggle" style="width:18px;height:18px;cursor:pointer">
-        <span>🀄 3D mode <span style="opacity:0.6;font-weight:400">— experimental first-person table</span></span>
-      </label>
-        </div>
-      </details>
-      <button class="btn btn-ghost" id="btn-leave" style="width:100%;margin-top:10px">Leave Room</button>
-    </div>
 
-    <div class="chat-panel" id="lobby-chat">
-      <div class="chat-log" id="chat-log"></div>
-      <div class="emoji-bar" id="emoji-bar"></div>
-      <div class="chat-input-row">
-        <input type="text" id="chat-input" maxlength="200" placeholder="Say something…" autocomplete="off">
-        <button class="btn btn-secondary" id="chat-send" style="flex:0 0 auto;padding:8px 14px">Send</button>
-      </div>
-    </div>
+        <h2>Your table</h2>
+        <label id="mode3d-row" class="cfg-row">
+          <span>3D table<small>Experimental, first person. Only changes your view.</small></span>
+          <input type="checkbox" id="mode3d-toggle">
+        </label>
 
-    <div class="error-msg" id="lobby-error"></div>
-  </div>
+        <div class="error-msg" id="lobby-error" role="alert"></div>
+        <button class="btn btn-primary btn-wide hidden" id="btn-start">Start game</button>
+        <div class="waiting-hint hidden" id="waiting-hint">Waiting for the host to start</div>
+        <button class="btn btn-ghost btn-wide" id="btn-leave">Leave room</button>
+      </section>
+    </div>
+  </main>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -180,7 +187,7 @@ function gamePage() { return localStorage.getItem('mahjong3d') === '1' ? '/game3
   cb.addEventListener('change', () => localStorage.setItem('mahjong3d', cb.checked ? '1' : '0'));
 })();
 
-// Which screen is up: the lesson plan (home), or the friends card (join form / room).
+// Which screen is up: the lesson plan (home), or the friends pages (join form / room).
 function showHome(home) {
   $('section-learn').classList.toggle('hidden', !home);
   $('lobby-wrap').classList.toggle('hidden', home);
@@ -213,7 +220,7 @@ function updateHostControls() {
 let rulesEditor = null, currentRuleset = null, rulesEditorSeeded = false, setRulesetTimer = null;
 const MODE_LABEL = { 'hk-doubling': 'HK Doubling', 'hk-grouped': 'HK Grouped', 'mcr-additive': 'MCR Additive' };
 function renderRulesSummary(rs) {
-  if (rs) $('rules-summary').textContent = `Scoring: ${rs.name || 'Custom'} · ${MODE_LABEL[rs.mode] || rs.mode}`;
+  if (rs) $('rules-summary').textContent = `${rs.name || 'Custom'} (${MODE_LABEL[rs.mode] || rs.mode})`;
 }
 (async function initRulesEditor() {
   try {
@@ -227,13 +234,18 @@ function renderRulesSummary(rs) {
     socket.emit('listRulesets');
   } catch (_) { /* editor is optional UI */ }
 })();
-$('btn-rules').addEventListener('click', () => $('rules-panel').classList.toggle('hidden'));
+$('btn-rules').addEventListener('click', () => {
+  const closed = $('rules-panel').classList.toggle('hidden');
+  $('btn-rules').textContent = closed ? '▸ Edit rules' : '▾ Close rules';
+  $('btn-rules').setAttribute('aria-expanded', String(!closed));
+});
 $('btn-save-ruleset').addEventListener('click', () => {
   if (!rulesEditor) return;
-  const name = prompt('Save this ruleset to your account as:');
-  if (name) socket.emit('saveRuleset', { name, ruleset: rulesEditor.getRuleset() });
+  const name = $('ruleset-name').value.trim();
+  if (!name) { $('rules-save-msg').textContent = 'Type a name first.'; $('ruleset-name').focus(); return; }
+  socket.emit('saveRuleset', { name, ruleset: rulesEditor.getRuleset() });
 });
-socket.on('rulesetSaved', res => { $('rules-save-msg').textContent = res.ok ? '✓ Saved to your account.' : (res.error || 'Could not save.'); });
+socket.on('rulesetSaved', res => { $('rules-save-msg').textContent = res.ok ? 'Saved to your account.' : (res.error || 'Could not save.'); });
 socket.on('rulesetList', res => { if (rulesEditor && res.ok) rulesEditor.setSavedPresets(res.rulesets || []); });
 
 // Auto-rejoin if we already belong to a room (e.g. back from game page).
@@ -286,8 +298,8 @@ function showReady() {
   $('entry').classList.add('hidden');
   $('ready').classList.remove('hidden');
   $('acct-banner').innerHTML = account
-    ? `✓ Logged in as <b>${escapeHtml(account.name)}</b> · 💰 ${account.balance}`
-    : `Playing as guest: <b>${escapeHtml(myName)}</b><br><span style="font-weight:400;opacity:0.7;font-size:0.8rem">Sign in to save your balance</span>`;
+    ? `Logged in as <b>${escapeHtml(account.name)}</b>. Balance: ${account.balance}`
+    : `Playing as guest: <b>${escapeHtml(myName)}</b><small>Log in to save your balance</small>`;
 }
 
 $('btn-login').addEventListener('click', () => {
@@ -361,31 +373,33 @@ socket.on('error', msg => { const m = typeof msg === 'string' ? msg : msg.msg; s
 
 socket.on('roomUpdate', (room) => {
   const winds = { east:'東', south:'南', west:'西', north:'北' };
-  const diffColor = { easy: '#4caf50', normal: '#f0c040', hard: '#ff6b6b' };
   const list = $('players-list');
   list.innerHTML = '';
   room.players.forEach((p, i) => {
     const li = document.createElement('li');
+    const notes = [
+      p.isBot ? `${p.difficulty || 'normal'} bot` : '',
+      i === 0 ? 'host' : '',
+      i === myIndex ? 'you' : '',
+      p.account && p.balance != null ? `balance ${p.balance}` : '',
+      !p.isBot && !p.connected ? 'disconnected' : '',
+    ].filter(Boolean).join(', ');
     li.innerHTML = `
-      <span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}${p.account && p.balance != null ? ` <span style="opacity:0.7;font-size:0.78rem">💰${p.balance}</span>` : ''}</span>
-      <span class="player-wind-badge">${winds[p.seatWind] || p.seatWind}</span>
-      ${p.isBot ? `<span class="player-wind-badge" style="color:${diffColor[p.difficulty] || '#fff'};text-transform:capitalize">${p.difficulty || 'normal'}</span>` : ''}
-      ${i === 0 ? '<span class="host-badge">HOST</span>' : ''}
-      ${!p.isBot && !p.connected ? '<span style="opacity:0.5;font-size:0.75rem">disconnected</span>' : ''}
+      <span class="seat-wind" title="${p.seatWind} seat">${winds[p.seatWind] || p.seatWind}</span>
+      <b>${escapeHtml(p.name)}</b><span class="player-notes">${notes}</span>
     `;
     if (isHost && p.isBot) {
       const btn = document.createElement('button');
-      btn.className = 'bot-remove-btn';
-      btn.textContent = '✕';
-      btn.title = 'Remove bot';
+      btn.className = 'btn btn-secondary btn-small';
+      btn.textContent = 'Remove';
+      btn.setAttribute('aria-label', `Remove ${p.name}`);
       btn.addEventListener('click', () => socket.emit('removeBot', { index: i }));
       li.appendChild(btn);
     }
     list.appendChild(li);
   });
-  $('lobby-chat').classList.toggle('hidden', room.players.filter(p => !p.isBot).length < 2); // nobody to talk to yet
 
-  // Always show 4 seats: pad the joined players with dashed "Empty seat" placeholders so
+  // Always show 4 seats: pad the joined players with "Empty seat" placeholders so
   // the card never changes height as players join or leave.
   for (let i = room.players.length; i < 4; i++) {
     const li = document.createElement('li');
@@ -394,10 +408,10 @@ socket.on('roomUpdate', (room) => {
     list.appendChild(li);
   }
 
-  const MATCH_LABELS = { 1: 'East only (東圈)', 2: 'East + South (東南)', 4: 'Full (東南西北)' };
+  const MATCH_LABELS = { 1: 'East only, 1 round', 2: 'East and South, 2 rounds', 4: 'Full, 4 rounds' };
   const mr = room.matchRounds || 4;
   $('match-length').value = String(mr);
-  $('match-length-info').textContent = `Match: ${MATCH_LABELS[mr]}`;
+  $('match-length-info').textContent = `Length: ${MATCH_LABELS[mr]}`;
 
   // Don't clobber an input the host is mid-edit (focused) — only roomUpdate-driven
   // refreshes from OTHER peers' events would otherwise revert un-committed typing.
@@ -407,12 +421,12 @@ socket.on('roomUpdate', (room) => {
   $('turn-timer').disabled = (tt === 0);
   if (tt > 0 && active !== $('turn-timer')) $('turn-timer').value = String(tt);
   if (active !== $('react-timer')) $('react-timer').value = String(rt);
-  $('timers-info').textContent = `⏱ Turn timer: ${tt === 0 ? 'off' : tt + 's'} · ⚡ React: ${rt}s`;
+  $('timers-info').textContent = `Turn timer: ${tt === 0 ? 'off' : tt + ' seconds'}. Time to claim: ${rt} seconds`;
 
   const pace = room.pace || 'fast';
   if (active !== $('game-pace')) $('game-pace').value = pace;
   const solo = room.players.filter(p => !p.isBot).length <= 1;
-  $('pace-info').textContent = `🏃 Pace: ${pace === 'fast' ? 'Fast (auto-pass)' : 'Realistic'}${solo ? ' · solo is always fast' : ''}`;
+  $('pace-info').textContent = `Pace: ${pace === 'fast' ? 'Fast' : 'Realistic'}${solo ? ' (solo games are always fast)' : ''}`;
 
   if (room.ruleset) {
     currentRuleset = room.ruleset;
@@ -424,7 +438,7 @@ socket.on('roomUpdate', (room) => {
 
   if (isHost) {
     $('btn-start').disabled = room.players.length < 4;
-    $('btn-start').textContent = room.players.length < 4 ? `Need 4 players (${room.players.length}/4)` : 'Start Game';
+    $('btn-start').textContent = room.players.length < 4 ? `Need 4 players (${room.players.length} of 4)` : 'Start game';
     // Keep the Add Bot row in place at 4 players (hiding it would change the card height);
     // disable it instead.
     const full = room.players.length >= 4;

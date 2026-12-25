@@ -5,84 +5,66 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scoring Sandbox · Mahjong</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-  body { margin: 0; }
-  .sb-wrap { max-width: 1200px; margin: 0 auto; padding: 16px; color: #f0e9d8; }
-  .sb-top { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
-  .sb-top h1 { font-size: 1.3rem; margin: 0; color: var(--gold, #f0c040); }
-  .sb-top a { color: #b09a6a; }
-  .sb-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-  @media (max-width: 880px) { .sb-cols { grid-template-columns: 1fr; } }
-  .sb-card { background: rgba(0,0,0,0.28); border: 1px solid rgba(240,192,64,0.25); border-radius: 12px; padding: 12px 14px; }
-  .sb-card h2 { font-size: 0.95rem; margin: 0 0 8px; color: var(--gold, #f0c040); }
-  .palette { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-  .palette button, .hand-chip { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid rgba(240,192,64,0.3); background: #14110d; color: #f0e9d8; padding: 4px 7px; }
+  .sb-wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .sb-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 20px; }
+  .sb-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .sb-cols > div { min-width: 0; }
+  @media (max-width: 880px) { .sb-cols { grid-template-columns: 1fr; } .sb-wrap { padding: 16px; } }
+  .sb-stack { display: grid; gap: 20px; }
+  .palette { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .palette button, .hand-chip { font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; border-radius: var(--radius); border: 1px solid var(--control); background: transparent; color: var(--text); padding: 9px 10px; min-width: 40px; text-align: center; }
+  .palette button:hover, .hand-chip:hover { background: var(--hover); }
   .palette .sep { width: 100%; height: 0; }
-  .hand-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; padding: 6px; background: rgba(0,0,0,0.25); border-radius: 8px; }
-  .hand-chip.win { outline: 2px solid var(--gold, #f0c040); }
-  .ctx-grid { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; font-size: 0.85rem; }
-  .ctx-grid label { display: flex; align-items: center; gap: 5px; }
-  .ctx-grid select, .ctx-grid input[type=number] { background: #14110d; color: #f0e9d8; border: 1px solid rgba(240,192,64,0.3); border-radius: 5px; padding: 2px 4px; }
-  /* Ruleset editor */
-  .rs-editor { font-size: 0.85rem; }
-  .rs-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-  .rs-head { gap: 16px; margin-bottom: 6px; }
-  .rs-cell { display: flex; align-items: center; gap: 4px; }
-  .rs-toggle { flex: 1; }
-  .rs-cn { opacity: 0.6; }
-  .rs-unit { opacity: 0.6; width: 30px; }
-  .rs-valcell { width: 90px; justify-content: flex-end; }
-  .rs-input { background: #14110d; color: #f0e9d8; border: 1px solid rgba(240,192,64,0.3); border-radius: 5px; padding: 3px 5px; }
-  .rs-num { width: 52px; }
-  .rs-globals { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 6px 0; }
-  .rs-glabel { display: flex; flex-direction: column; font-size: 0.78rem; opacity: 0.9; gap: 2px; }
-  .rs-list { max-height: 420px; overflow-y: auto; border-top: 1px solid rgba(240,192,64,0.2); margin-top: 8px; padding-top: 6px; }
-  .rs-tier { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #b09a6a; margin: 8px 0 2px; }
+  .hand-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 52px; padding: 8px; background: var(--muted-surface); border-radius: var(--radius); }
+  .hand-chip.win { outline: 3px solid var(--warn); }
+  .ctx-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 14px; font-size: 14px; }
+  .ctx-grid label { display: flex; align-items: center; gap: 6px; }
+  .ctx-grid select { background: var(--muted-surface); color: var(--text); border: 1px solid var(--control); border-radius: var(--radius); padding: 7px; font: inherit; }
+  .rs-list { max-height: 560px; }
   .score-line { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-  .score-big { font-size: 1.5rem; font-weight: 800; color: var(--gold, #f0c040); }
-  .score-illegal { color: #e06; font-weight: 700; }
-  .bd { list-style: none; padding: 0; margin: 8px 0; }
-  .bd li { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
-  .pays { display: flex; gap: 10px; margin-top: 6px; }
-  .pays span { padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,0.3); }
-  .pos { color: #b6f0a0; } .neg { color: #f0a0a0; }
-  .grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-  .grid .cell { font-size: 0.72rem; padding: 3px 6px; border-radius: 5px; }
-  .grid .pass { background: rgba(40,160,80,0.3); } .grid .fail { background: rgba(200,40,40,0.45); }
-  button.act { font: inherit; cursor: pointer; background: var(--gold, #f0c040); color: #14110d; border: 0; border-radius: 7px; padding: 6px 12px; font-weight: 700; }
-  button.ghost { background: transparent; color: #f0e9d8; border: 1px solid rgba(240,192,64,0.4); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  .score-big { font-size: 26px; font-weight: 700; }
+  .score-illegal { color: var(--bad); font-weight: 600; }
+  .bd { list-style: none; margin: 10px 0; }
+  .bd li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .pays { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .pos, .grid .pass { color: var(--good); } .neg, .grid .fail { color: var(--bad); }
+  .ex-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ex-row select { flex: 1; min-width: 160px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13px; }
 </style>
 </head>
 <body>
 <div class="sb-wrap">
   <div class="sb-top">
-    <h1>⚙ Scoring Sandbox</h1>
-    <a href="/">← back to lobby</a>
-    <span style="opacity:.6">Build a winning hand, pick a ruleset, see the live score.</span>
+    <div><h1>Scoring sandbox</h1><p class="muted">Build a winning hand, pick a ruleset and see what it scores.</p></div>
+    <a class="btn btn-secondary btn-small" href="/">Back to the room</a>
   </div>
   <div class="sb-cols">
-    <div>
-      <div class="sb-card">
+    <div class="sb-stack">
+      <div class="lobby-card">
         <h2>Hand</h2>
         <div class="palette" id="palette"></div>
         <div class="hand-chips" id="hand"></div>
+        <p class="muted">Click a tile to remove it. Shift-click to mark it as the winning tile.</p>
         <div class="ctx-grid" id="ctx"></div>
       </div>
-      <div class="sb-card" style="margin-top:14px">
+      <div class="lobby-card">
         <h2>Result</h2>
         <div id="result">Add tiles to score.</div>
       </div>
-      <div class="sb-card" style="margin-top:14px">
-        <h2>Verify the catalogue</h2>
-        <div style="display:flex; gap:8px; align-items:center;">
+      <div class="lobby-card">
+        <h2>Check every pattern</h2>
+        <div class="ex-row">
           <select id="example" class="rs-input"></select>
-          <button class="ghost" id="loadEx">Load</button>
-          <button class="act" id="runAll">Run all</button>
+          <button class="btn btn-secondary btn-small" id="loadEx">Load example</button>
+          <button class="btn btn-secondary btn-small" id="runAll">Run all</button>
         </div>
         <div class="grid" id="grid"></div>
       </div>
     </div>
-    <div class="sb-card">
+    <div class="lobby-card">
       <h2>Ruleset</h2>
       <div id="editor"></div>
     </div>
@@ -104,6 +86,7 @@
   let winIdx = -1;         // index into hand of the winning tile
   let ruleset = JSON.parse(JSON.stringify(catalog.presets['mcr-official']));
   const ctxFlags = { selfDraw: false, lastTile: false, robbingKong: false, kongReplacement: false, lastOfKind: false, meldedHand: false };
+  const FLAG_LABEL = { selfDraw: 'Self-draw', lastTile: 'Last tile', robbingKong: 'Robbing a kong', kongReplacement: 'Kong replacement', lastOfKind: 'Last of its kind', meldedHand: 'Fully melded hand' };
   let seatWind = 'east', roundWind = 'east', discarderIndex = 1;
 
   // ── Tile palette ──
@@ -156,7 +139,7 @@
       c.onclick = () => { flowers.splice(i, 1); renderHand(); score(); };
       h.appendChild(c);
     });
-    if (!hand.length && !flowers.length) h.innerHTML = '<span style="opacity:.5">click tiles above…</span>';
+    if (!hand.length && !flowers.length) h.innerHTML = '<span class="muted">Click tiles above to build a hand</span>';
   }
 
   // ── Context controls ──
@@ -172,7 +155,7 @@
     Object.keys(ctxFlags).forEach(k => {
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = ctxFlags[k];
       cb.onchange = () => { ctxFlags[k] = cb.checked; score(); };
-      const l = document.createElement('label'); l.append(cb, document.createTextNode(' ' + k)); c.appendChild(l);
+      const l = document.createElement('label'); l.append(cb, document.createTextNode(FLAG_LABEL[k])); c.appendChild(l);
     });
     function label(text, node) { const l = document.createElement('label'); l.append(document.createTextNode(text + ' '), node); return l; }
   }
@@ -194,14 +177,14 @@
     if (!res || res.error) { $('result').textContent = res && res.error || 'error'; return; }
     const s = res.score;
     const total = s.mode === 'mcr-additive' ? `${s.value} pts` : `${s.faan} faan → ${s.points} pts` + (s.tier ? ` (tier ${s.tier})` : '');
-    const legal = s.legal ? '' : '<span class="score-illegal">below minimum — not a legal win</span>';
+    const legal = s.legal ? '' : '<span class="score-illegal">Below the minimum, so not a legal win</span>';
     const rows = (s.breakdown || []).map(b => {
-      const v = b.limit ? 'LIMIT' : (b.points != null ? '+' + b.points : '+' + b.faan) + (b.count ? ` ×${b.count}` : '');
+      const v = b.limit ? 'Limit' : (b.points != null ? '+' + b.points : '+' + b.faan) + (b.count ? ` ×${b.count}` : '');
       return `<li><span>${b.name} <span class="rs-cn">${b.cn || ''}</span></span><span>${v}</span></li>`;
     }).join('');
-    const pays = res.payments.map((p, i) => `<span class="${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">P${i}: ${p > 0 ? '+' : ''}${p}</span>`).join('');
+    const pays = res.payments.map((p, i) => `<span class="${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">Player ${i + 1}: ${p > 0 ? '+' : ''}${p}</span>`).join('');
     $('result').innerHTML = `<div class="score-line"><span class="score-big">${total}</span> ${legal}</div>
-      <ul class="bd">${rows || '<li>(no fans)</li>'}</ul><div class="pays">${pays}</div>`;
+      <ul class="bd">${rows || '<li>No scoring patterns</li>'}</ul><div class="pays">${pays}</div>`;
   }
 
   // ── Canonical examples ──
@@ -235,7 +218,7 @@
       probe.then(r => {
         const ok = r && r.score && (r.score.breakdown || []).some(b => b.id === e.id);
         const c = document.createElement('span'); c.className = 'cell ' + (ok ? 'pass' : 'fail');
-        c.textContent = (ok ? '✓ ' : '✗ ') + e.id; grid.appendChild(c);
+        c.textContent = (ok ? '✓ ' : '✗ ') + e.label; grid.appendChild(c);
         if (++done === EX.length) { const n = grid.querySelectorAll('.pass').length; grid.appendChild(document.createElement('br')); const sum = document.createElement('div'); sum.textContent = `${n}/${EX.length} patterns verified`; sum.style.marginTop = '6px'; grid.appendChild(sum); }
       });
     });

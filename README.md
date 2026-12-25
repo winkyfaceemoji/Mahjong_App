@@ -28,7 +28,7 @@ dependency-light vanilla-JS frontend.
   per-room turn timer, a react-to-discard window, and a game pace (Realistic or Fast
   auto-pass).
 - **Quality-of-life** — chat with emoji + action notifications, a pinned hand dock
-  that sorts itself, a travelling turn indicator, claim buttons that show the tiles
+  that sorts itself, a status line that says whose move it is, an every-discard reveal panel
   with a claim countdown, and unanimous **Next Hand** / **End Match** votes between
   hands.
 

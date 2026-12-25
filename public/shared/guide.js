@@ -10,7 +10,7 @@ export function h(tag, cls = '', ...kids) {
   return e;
 }
 export function button(label, onClick, cls = '') {
-  const b = h('button', `soft-btn ${cls}`, label);
+  const b = h('button', `btn ${cls.includes('main') ? 'btn-primary' : 'btn-secondary'} ${cls}`, label);
   b.type = 'button'; b.addEventListener('click', onClick);
   return b;
 }
@@ -31,7 +31,7 @@ const TABS = {
   Sets: () => ['Win with four sets and one pair.', pictureRows([...intro('sets').slice(0, 2),
     ['Four of a kind (kong)', 'Counts as one set, and you draw again.', STEPS.find(s => s.id === 'coach').pic.concat(STEPS.find(s => s.id === 'coach').pic[0])],
     intro('win')[0]])],
-  Points: () => ['Any winning hand counts. Rarer hands score more faan (points).', pictureRows(intro('name'))],
+  Points: () => ['Any winning hand counts. Rarer hands score more faan (points).', h('div', '', pictureRows(intro('name')), h('p', 'guide-note', 'Extra faan: drawing the winning tile yourself, keeping your hand hidden, a triplet of dragons or of your own wind, and a flower that matches your seat.'))],
   More: () => ['These open in a new tab. Your game stays here.', h('div', 'guide-links', ...MORE.map(([t, d, url]) => {
     const a = h('a', '', h('b', '', t), h('small', '', `${d} (Wikipedia)`)); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a;
   }))],

@@ -31,8 +31,11 @@ const once = (s, e, want = () => true) => new Promise((r, no) => {
     const res = await fetch(url + u); if (!res.ok) fail(`${u} answered ${res.status}`);
     if (!/\.(js|css|html)$|\/$/.test(u)) continue;
     const text = await res.text();
-    for (const m of text.matchAll(/(?:src|href)="([^":?#]+\.(?:js|css|svg))"|(?:from|import)\s*\(?\s*'([./][^']+\.js)'/g)) queue.push(new URL(m[1] || m[2], url + u).pathname);
+    for (const m of text.matchAll(/(?:src|href)="([^":?#]+\.(?:js|css|svg|png))"|(?:from|import)\s*\(?\s*'([./][^']+\.js)'/g)) queue.push(new URL(m[1] || m[2], url + u).pathname);
   }
+  // Every element game.js looks up by a fixed id must exist in game.html.
+  const html = await (await fetch(`${url}/game.html`)).text(), js = await (await fetch(`${url}/game.js`)).text();
+  for (const [, id] of js.matchAll(/getElementById\('([\w-]+)'\)/g)) if (!html.includes(`id="${id}"`)) fail(`game.js uses #${id}, missing from game.html`);
   ok(`${seen.size} pages, modules and styles load`);
 
   const L = await import('../public/shared/lesson-core.js'), C = await import('../public/shared/coach-core.js');
@@ -52,6 +55,7 @@ const once = (s, e, want = () => true) => new Promise((r, no) => {
     });
     return s;
   };
+  const over2 = s => once(s, 'gameOver');
   const a = await player();
   a.emit('createRoom', { playerName: 'You' }); await once(a, 'roomCreated');
   for (let i = 0; i < 3; i++) a.emit('addBot', { difficulty: ['easy', 'normal', 'hard'][i] });
@@ -68,6 +72,10 @@ const once = (s, e, want = () => true) => new Promise((r, no) => {
   b.emit('startGame'); await over;
   const next = once(c, 'gameUpdate', g => g.phase === 'discard' && g.discardPile.length === 0);
   b.emit('nextHandVote', { value: true }); c.emit('nextHandVote', { value: true }); await next;
-  ok('two friends join by code, chat, finish a hand and start the next');
+  const ended = once(b, 'matchOver');
+  await Promise.race([over2(b), ended]);
+  b.emit('endMatchVote', { value: true }); c.emit('endMatchVote', { value: true });
+  if ((await ended).standings.length !== 4) fail('final standings are missing players');
+  ok('two friends join by code, chat, play two hands and end the match');
   console.log('\nSMOKE PASSED'); srv.removeAllListeners('exit'); done(0);
 })().catch(e => fail(e.message));

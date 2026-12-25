@@ -10,12 +10,11 @@ paths:
 
 ## Layering
 
-- The 2D board hides the reveal panel in CSS; only 3D shows it. Its board halo still runs.
-
+- The turn token is 3D only. 2D shows the active seat and clock itself (ADR 0010).
 - Three deliberate layers: `indicator-core.js` is pure (no DOM, Three, or socket) and
-  unit-tested in Node; `indicator-dom.js` holds the DOM widgets shared verbatim by 2D
-  `game.js` and the 3D `hud.js`; `js3d/token.js` reimplements only the *visual* puck in
-  Three.js but imports the same core helpers so timing and colours match exactly.
+  unit-tested in Node; `indicator-dom.js` holds the discard panel shared verbatim by
+  2D `game.js` and the 3D `hud.js` (2D restyles it under `#last-discard`); `js3d/token.js` draws the puck in Three.js and imports
+  the same core helpers so timing and colours match exactly.
   Put logic in the core, not in the widgets.
 - There is no socket protocol for this feature. Everything renders from existing
   `gameState` fields. Don't add events for it.
@@ -39,9 +38,7 @@ paths:
   80 ms timer running.)
 - Restarting `ind-flash` needs a forced reflow (`void el.offsetWidth`) between removing
   and re-adding the class, or a second ambiguous tap won't animate.
-- The 2D board halo uses `lastDiscardEl` captured in `renderDiscards` to avoid a
-  `querySelectorAll` every 80 ms tick; it removes itself if that element is gone.
 - Ticks are self-managed: the discard controller runs its own 80 ms interval while
-  visible; the 2D token's interval is cleared and restarted each update; the 3D puck
+  visible; the 2D clock's interval is cleared and restarted each update; the 3D puck
   redraws its canvas only when the integer second changes.
 - 3D has no in-scene claim halo; its puck just dims during a reaction window.

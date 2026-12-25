@@ -15,7 +15,7 @@ const T = str => str.split(' ').map((x, i) => ({
 export const STEPS = [
   { id: 'tiles', stage: 'Basics', title: 'Know the tiles', sub: 'Three suits, winds and dragons', pic: T('m1 p5 b3'), lesson: true, intro: [
     ['Characters', 'The number is on top.', T('m1 m2 m3 m4 m5 m6 m7 m8 m9')], ['Dots', 'Count the circles.', T('p1 p2 p3 p4 p5 p6 p7 p8 p9')],
-    ['Bamboo', 'Count the sticks. The bird is the 1.', T('b1 b2 b3 b4 b5 b6 b7 b8 b9')], ['Winds', 'East, South, West, North.', T('wE wS wW wN')], ['Dragons', 'Red, green, white.', T('dR dG dH')]] },
+    ['Bamboo', 'Count the sticks. The bird is the 1.', T('b1 b2 b3 b4 b5 b6 b7 b8 b9')], ['Winds', 'East, South, West, North.', T('wE wS wW wN')], ['Dragons', 'Red, green, white.', T('dR dG dH')], ['Flowers', 'A bonus. Set aside, and you draw again.', [1, 2, 3, 4].map(value => ({ suit: 'flower', value, id: `f${value}` }))]] },
   { id: 'sets', stage: 'Basics', title: 'Make a set', sub: 'Sequences and triplets', pic: T('p3 p4 p5'), lesson: true, intro: [
     ['Sequence (chow)', 'Three in a row in one suit.', T('p3 p4 p5')], ['Triplet (pong)', 'Three of the same tile.', T('b7 b7 b7')], ['Winds and dragons', 'They only make triplets, never sequences.', T('wE wE wE')]] },
   { id: 'find', stage: 'Basics', title: 'Find the set', sub: 'Spot it inside a hand', pic: T('b7 b7 b7'), lesson: true, intro: [
@@ -26,10 +26,10 @@ export const STEPS = [
     ['A winning hand', 'Four sets and one pair: 14 tiles.', T('m1 m2 m3 p4 p5 p6 b2 b2 b2 dG dG dG wS wS')], ['Not yet', 'Three sets and a pair. The 4 and 5 of dots still need a third, and the North wind is spare.', T('m1 m2 m3 p4 p5 b2 b2 b2 dG dG dG wS wS wN')]] },
   { id: 'wait', stage: 'Patterns', title: 'What are you waiting for?', sub: 'Find the tile that wins', pic: T('p6 p7'), lesson: true, intro: [
     ['Waiting on a sequence', 'Two sets are already on the table. A 5 or an 8 of dots wins.', T('b2 b2 b2 p6 p7 wS wS')], ['Waiting on a pair', 'Two sets on the table. Another West wind wins.', T('b2 b3 b4 p7 p7 p7 wW')], ['Waiting on two pairs', 'Two sets on the table. A 9 of bamboo or an East wind wins.', T('m3 m4 m5 b9 b9 wE wE')]] },
-  { id: 'throw', stage: 'Decisions', title: 'Choose what to throw', sub: 'Keep tiles that work together', pic: T('wN m4 m5'), lesson: true, intro: [
-    ['Throw lonely tiles first', 'The North wind has no partner here.', T('m2 m3 m4 p5 p6 b7 b7 wN')], ['Then weak shapes', 'No lonely tiles here. 4 and 5 are open, 1 and 2 are an edge, so break those.', T('m4 m5 p1 p2 b4 b5 b7 b7')]] },
+  { id: 'throw', stage: 'Decisions', title: 'Choose what to discard', sub: 'Keep tiles that work together', pic: T('wN m4 m5'), lesson: true, intro: [
+    ['Discard lonely tiles first', 'The North wind has no partner here.', T('m2 m3 m4 p5 p6 b7 b7 wN')], ['Then weak shapes', 'No lonely tiles here. 4 and 5 are open, 1 and 2 are an edge, so break those.', T('m4 m5 p1 p2 b4 b5 b7 b7')]] },
   { id: 'claim', stage: 'Decisions', title: 'Take it or pass', sub: 'When another tile really helps', pic: T('p5 p5 p5'), lesson: true, intro: [
-    ['Take it', 'Someone throws a 7: it finishes your 5 and 6.', T('p5 p6')], ['Pass', 'You already have 6, 7, 8. Another 7 only breaks it up.', T('p6 p7 p8')], ['Who from', 'Triplets: from anyone. Sequences: only from the player before you.', T('p5 p5 p5')]] },
+    ['Take it', 'Someone discards a 7: it finishes your 5 and 6.', T('p5 p6')], ['Pass', 'You already have 6, 7, 8. Another 7 only breaks it up.', T('p6 p7 p8')], ['Who from', 'Triplets: from anyone. Sequences: only from the player before you.', T('p5 p5 p5')]] },
   { id: 'name', stage: 'Decisions', title: 'Name the hand', sub: 'Patterns that score more', pic: T('p1 p2 p3'), lesson: true, intro: [
     ['All Sequences: 1 faan', 'No triplets.', T('m1 m2 m3 p4 p5 p6 b2 b3 b4 b7 b8 b9 m5 m5')], ['All Triplets: 3 faan', 'No sequences.', T('m3 m3 m3 p8 p8 p8 b1 b1 b1 wN wN wN p2 p2')],
     ['Half Flush: 3 faan', 'One suit plus winds or dragons.', T('b1 b2 b3 b5 b6 b7 b9 b9 b9 wE wE wE dG dG')], ['Full Flush: 7 faan', 'One suit and nothing else.', T('p1 p2 p3 p3 p4 p5 p6 p7 p8 p7 p7 p7 p9 p9')]] },
@@ -143,8 +143,8 @@ const MAKE = {
       if (best.away < 0 || away(hand, melds) < 0) return null;
       const by = i => r.find(x => kind(x.tile) === kind(hand[i])), good = i => isGoodThrow(by(i), best);
       if (hand.filter((_, i) => good(i)).length > (hard ? 3 : 2)) return null;
-      return { ask: melds.length ? 'Two sets are already on the table. Click the tile to throw' : 'Click the tile to throw', given: 'options', hand, options: hand.map(t => ({ tiles: [t] })), right: ([i]) => good(i),
-        why: ([i]) => cap(`${whyThrow(by(i), hand, best)}.`), wrong: ([i]) => cap(`${the(hand[i])} is worth keeping: throwing it ${whyWorse(by(i), best).replace(/^it took/, 'takes').replace(/^it left/, 'leaves')}.`) };
+      return { ask: melds.length ? 'Two sets are already on the table. Click the tile to discard' : 'Click the tile to discard', given: 'options', hand, options: hand.map(t => ({ tiles: [t] })), right: ([i]) => good(i),
+        why: ([i]) => cap(`${whyThrow(by(i), hand, best)}.`), wrong: ([i]) => cap(`${the(hand[i])} is worth keeping: discarding it ${whyWorse(by(i), best).replace(/^it took/, 'takes').replace(/^it left/, 'leaves')}.`) };
     });
   },
   claim(hard) {
@@ -162,7 +162,7 @@ const MAKE = {
       if (uses.length !== 1) return null;
       const dt = tile(d), use = uses[0], yes = judgeClaim(hand, melds, use, dt, triplet ? 'pong' : 'chow').closer;
       if (yes !== want) return null;
-      return { ask: `${melds.length ? 'Two sets are already on the table. ' : ''}The player before you throws this. Take it?`, given: 'hand', hand, offer: dt, options: [{ label: 'Take it' }, { label: 'Pass' }], right: ([i]) => (i === 0) === yes,
+      return { ask: `${melds.length ? 'Two sets are already on the table. ' : ''}The player before you discards this. Take it?`, given: 'hand', hand, offer: dt, options: [{ label: 'Take it' }, { label: 'Pass' }], right: ([i]) => (i === 0) === yes,
         show: yes ? [[use[0], dt, use[1]].sort((a, b) => kind(a) - kind(b))] : groups(hand),
         why: () => yes ? 'It finishes a set and brings you closer to winning.' : 'Taking it would not bring you closer, and it shows everyone part of your hand.',
         wrong: () => yes ? 'Look again: it finishes a set you need.' : 'Look again: those tiles already work without it.' };

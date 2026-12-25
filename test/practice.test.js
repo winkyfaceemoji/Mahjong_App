@@ -3,7 +3,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const assert = require('assert');
 const { io } = require('socket.io-client');
-const { sortTiles, getValidClaims } = require('../mahjong');
+const { sortTiles, getValidClaims, checkWin } = require('../mahjong');
 
 const PORT = process.env.PORT || 3104;
 const URL = `http://localhost:${PORT}`;
@@ -56,6 +56,8 @@ const ids = ts => ts.map(t => t.id);
   const over = once(a, 'gameOver');
   a.emit('requestState');
   const result = await over;
+  if (result.type === 'draw') assert.strictEqual(result.winnerHand, undefined);
+  else assert.ok(checkWin(result.winnerHand.hand, result.winnerHand.melds), 'the hand-over result carries the winning hand');
   a.disconnect();
   const b = await conn(); const again = once(b, 'gameOver');
   b.emit('rejoin', { code, token });

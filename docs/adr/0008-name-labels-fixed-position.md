@@ -1,6 +1,6 @@
 # 0008. Player name labels are fixed-position divs anchored by JS
 
-Status: Accepted
+Status: Superseded by 0010
 
 ## Context
 

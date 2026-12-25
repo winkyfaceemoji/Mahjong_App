@@ -11,9 +11,10 @@ and the project layout table are in `README.md`.
 - `npm run start:tailscale`: bind only to the Tailscale interface (same as
   `TAILSCALE_ONLY=1`).
 - `npm run dev`: nodemon auto-restart.
-- `scripts/smoke`: starts the app on sample data and goes through the main flows.
 - `npm test`: every unit suite, then the end-to-end suites, sequentially. Run a single
   suite with `node test/<name>.js`.
+- `scripts/smoke`: start the real server, load every page and its assets, run the lessons,
+  play a practice hand and a game with friends over the socket. Run it after any change. It doesn't open a browser.
 - Requires Node 24+ (`accounts.js` uses the built-in `node:sqlite`).
 
 ## Architecture in one breath
@@ -27,7 +28,8 @@ and the project layout table are in `README.md`.
 - `public/shared/`: DOM/logic shared by both clients (hand dock, indicators,
   rules-client). ES modules (`package.json` `"type": "module"`).
 - Pure, dependency-free cores (`public/js3d/lib/`, `public/shared/indicator-core.js`,
-  `coach-core.js`, `lesson-core.js`, `rules-client.js`) exist so browser logic can be unit-tested under plain `node`.
+  `coach-core.js`, `lesson-core.js`, `status-core.js`, `rules-client.js`) exist so browser logic can be
+  unit-tested under plain `node`.
 
 ## Conventions
 
@@ -71,6 +73,5 @@ and the project layout table are in `README.md`.
 - [0005](docs/adr/0005-server-authority-shared-protocol.md) Server is the single source of truth; one protocol for 2D and 3D
 - [0006](docs/adr/0006-flowers-auto-replace-on-draw.md) Flowers auto-replace on draw (manual declaration reverted)
 - [0007](docs/adr/0007-shuffle-button-removed.md) Shuffle button removed from the 2D dock
-- [0008](docs/adr/0008-name-labels-fixed-position.md) Name labels are fixed-position divs anchored by JS
-- [0009](docs/adr/0009-action-bar-fixed-overlay.md) Action bar is a fixed overlay positioned by JS
-- [0010](docs/adr/0010-lesson-plan-is-home.md) The lesson plan is home; help fades out; one core for coach, lessons and bots
+- [0010](docs/adr/0010-2d-board-laid-out-by-css.md) 2D board laid out by CSS grid; name tags and actions in the flow, no overlays
+- [0011](docs/adr/0011-lesson-plan-is-home.md) The lesson plan is home; help fades out; one core for coach, lessons and bots

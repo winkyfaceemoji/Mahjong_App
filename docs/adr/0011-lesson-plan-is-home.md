@@ -1,4 +1,4 @@
-# 0010. The lesson plan is home; help fades out; one core for coach, lessons and bots
+# 0011. The lesson plan is home; help fades out; one core for coach, lessons and bots
 
 Status: Accepted
 

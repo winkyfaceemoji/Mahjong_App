@@ -1,6 +1,6 @@
 # 0009. Action bar is a fixed overlay positioned by JS, not a board-grid item
 
-Status: Accepted
+Status: Superseded by 0010
 
 ## Context
 
