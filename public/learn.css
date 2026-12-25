@@ -10,7 +10,7 @@
 .learn-head p { margin-top: 4px; color: var(--text-2); }
 .learn-links { display: flex; gap: 10px; }
 .learn-bar { height: 6px; border-radius: 3px; background: var(--muted-surface); margin: 14px 0 18px; overflow: hidden; }
-.learn-bar i { display: block; height: 100%; background: var(--ink); border-radius: 3px; transition: width 0.3s; }
+.learn-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; transition: width 0.3s; }
 .plan { display: flex; flex-direction: column; gap: 12px; }
 .stage { display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 16px; }
 .stage h2 { font-size: 16px; margin: 0; }
@@ -59,9 +59,9 @@
 .picture-rows small, .guide-links small { font-size: 14px; line-height: 1.4; color: var(--text-2); }
 .picture-rows .tile-group { flex-wrap: wrap; }
 #guide { position: fixed; inset: 0; z-index: 120; display: flex; padding: 16px; background: rgba(0, 0, 0, 0.7); }
-.guide-card { margin: auto; width: 860px; max-width: 100%; height: 600px; max-height: 100%; overflow: auto; padding: 20px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.guide-card { margin: auto; width: 860px; max-width: 100%; height: 600px; max-height: 100%; overflow: auto; padding: 20px 24px; background: var(--dialog); border: 1px solid var(--line); border-radius: var(--radius); }
 .guide-top { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.guide-top .on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.guide-top .on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 .guide-close { margin-left: auto; }
 .guide-note { margin-bottom: 18px; max-width: 640px; color: var(--text-2); }
 .picture-rows + .guide-note { margin: 22px 0 0; }

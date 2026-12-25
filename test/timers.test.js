@@ -54,9 +54,9 @@ async function main() {
   const { code } = await once(a, 'roomCreated');
   await waitForPlayers(a, 4, () => { for (let i = 0; i < 3; i++) a.emit('addBot'); });
   await waitTimers(a, 3, 1, () => a.emit('setTimers', { turnTimer: 3, reactTimer: 1 })); // 3s clock, 1s react
+  const dealta = once(a, 'gameUpdate'); // listen first: the deal follows gameStarted at once
   a.emit('startGame');
-  await once(a, 'gameStarted');
-  const first = await once(a, 'gameUpdate');
+  const first = await dealta;
   if (first.currentTurn !== 0 || first.phase !== 'discard') fail('dealer should be on the clock first');
   if (first.players[0].handCount !== 14) fail('dealer should hold 14');
   const drawn = first.drawnId; // the gapped just-drawn tile the clock should auto-discard
@@ -85,9 +85,9 @@ async function main() {
   await once(B, 'roomJoined');
   await waitForPlayers(A, 4, () => { A.emit('addBot'); A.emit('addBot'); });
   await waitTimers(A, 0, 1, () => A.emit('setTimers', { turnTimer: 0, reactTimer: 1 })); // clock OFF
+  const dealtA = once(A, 'gameUpdate'); // listen first: the deal follows gameStarted at once
   A.emit('startGame');
-  await once(A, 'gameStarted');
-  const s1 = await once(A, 'gameUpdate');
+  const s1 = await dealtA;
   if (s1.currentTurn !== 0 || s1.phase !== 'discard') fail('A should be the dealer on turn');
   if (s1.turnDeadline) fail('clock OFF + present player should have NO turn deadline');
 
@@ -115,9 +115,9 @@ async function main() {
   await once(c, 'roomCreated');
   await waitForPlayers(c, 4, () => { for (let i = 0; i < 3; i++) c.emit('addBot'); });
   await waitTimers(c, 3, 1, () => c.emit('setTimers', { turnTimer: 3, reactTimer: 1 })); // 3s clock
+  const dealtc = once(c, 'gameUpdate'); // listen first: the deal follows gameStarted at once
   c.emit('startGame');
-  await once(c, 'gameStarted');
-  const s3 = await once(c, 'gameUpdate');
+  const s3 = await dealtc;
   const t3 = Date.now();
   if (s3.currentTurn !== 0 || s3.phase !== 'discard') fail('dealer should be on the clock first');
 
