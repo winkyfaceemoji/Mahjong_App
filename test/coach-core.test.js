@@ -74,6 +74,10 @@ const T = s => s.split(' ').map(x => ({ suit: S[x[0]], value: V[x[1]] || +x[1], 
     assert.strictEqual(best.tile.value, 'north');
     assert.match(why('p2'), /pair/); assert.match(why('b1'), /triplet/); assert.match(why('m4'), /5 of characters/);
   });
+  check('between two lone winds, the worthless one goes first', () => {
+    const h = T('wE m2 m3 m4 p5 p6 p7 b2 b3 b4 b7 b8 p9 p9'.replace('p9 p9', 'p9 wN')), east = C.kind(T('wE')[0]);
+    assert.strictEqual(C.tileName(C.rankDiscards(h, [], null, true, [east]).filter(r => r.tile.suit === 'wind')[0].tile), 'North wind');
+  });
   check('choosing a throw stays quick', () => {
     const t0 = Date.now();
     for (let i = 0; i < 100; i++) C.rankDiscards(M.shuffle(M.createDeck().filter(t => t.suit !== 'flower')).slice(0, 14));

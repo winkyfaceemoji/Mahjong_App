@@ -3,6 +3,7 @@ import { liveClock, currentDiscard, timerFraction, secondsLeft, rampColor, local
 import { makeDiscardController } from '/shared/indicator-dom.js';
 import { statusLine, tileName } from '/shared/status-core.js';
 import { makeCoach } from '/coach.js';
+import { groupHand } from '/shared/coach-core.js';
 
 const socket = io();
 
@@ -253,7 +254,8 @@ function renderScoreDetail(result) {
   if (winnerHand) {   // show what won
     const row = document.createElement('div');
     row.className = 'won-hand';
-    [...winnerHand.melds.map(m => m.tiles), winnerHand.hand].forEach(ts => {
+    const g = groupHand(winnerHand.hand), whole = g.almost.length || g.loose.length; // special hands stay in one row
+    [...winnerHand.melds.map(m => m.tiles), ...(whole ? [winnerHand.hand] : [...g.sets, ...g.pairs])].forEach(ts => {
       const g = document.createElement('div'); g.className = 'meld';
       ts.forEach(t => g.appendChild(makeTile(t, { small: true })));
       row.appendChild(g);
@@ -721,20 +723,20 @@ function showSeatAction(seat, type) {
   chip._t = setTimeout(() => chip.classList.add('hidden'), 2500);
 }
 
-// Keep each open chat message next to its name tag and inside the window.
+// Chat messages sit in the free space beside a name tag, never over tiles: above the side
+// seats' tags, left of the top player's and mine. Long ones are cut; the chat has them whole.
 function positionChatMsgDivs() {
-  const GAP = 6, EDGE = 8;
+  const GAP = 8;
   LABEL_IDS.forEach((id, rel) => {
     const div = document.getElementById(`chat-msg-${REL_POS[rel]}`);
     if (!div.textContent) return;
-    const r = document.getElementById(id).getBoundingClientRect();
+    const tag = document.getElementById(id).getBoundingClientRect();
+    const side = rel === 1 || rel === 3 || tag.left < 120;   // phones have no room on the left
+    const seat = rel ? document.getElementById(`player-${REL_POS[rel]}`).getBoundingClientRect() : tag;
+    div.style.maxWidth = `${side ? Math.max(110, seat.width) : Math.min(280, tag.left - 2 * GAP)}px`;
     const w = div.offsetWidth, h = div.offsetHeight;
-    const left = Math.min(innerWidth - w - EDGE, Math.max(EDGE, r.left));
-    div.style.left = left + 'px';
-    // Above the tag, unless that would cover the status line.
-    const headerBottom = document.getElementById('game-header').getBoundingClientRect().bottom;
-    const above = r.top - h - GAP;
-    div.style.top = (above < headerBottom ? r.bottom + GAP : above) + 'px';
+    div.style.left = `${side ? Math.min(innerWidth - w - GAP, tag.left) : tag.left - w - GAP}px`;
+    div.style.top = `${side ? Math.max(GAP, tag.top - h - 4) : tag.top + (tag.height - h) / 2}px`;
   });
 }
 
@@ -742,8 +744,9 @@ function showChatMsg(seat, text) {
   if (!gameState || myIndex == null) return;
   const div = document.getElementById(`chat-msg-${REL_POS[relSeat(seat)]}`);
   div.textContent = text;
-  div.style.display = 'block';
+  div.style.display = '';
+  div.classList.add('open');
   positionChatMsgDivs();
   clearTimeout(div._t);
-  div._t = setTimeout(() => { div.style.display = 'none'; div.textContent = ''; }, 5000);
+  div._t = setTimeout(() => { div.classList.remove('open'); div.textContent = ''; }, 5000);
 }

@@ -2,7 +2,8 @@
    (rules in .claude/rules/ui-style.md). */
 .tile-group { display: inline-flex; }
 .tile-group .tile { margin: 1px; }
-.tile-group.named > span { display: inline-flex; flex-direction: column; align-items: center; }
+.tile-group.named { gap: 6px; }
+.tile-group.named > span { min-width: 34px; display: inline-flex; flex-direction: column; align-items: center; }
 
 /* ── Lesson plan (home) ── */
 #section-learn { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 24px; }
@@ -90,7 +91,7 @@
 }
 .review-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .review > small { margin-bottom: 8px; color: var(--text-2); }
-.review-row { display: grid; grid-template-columns: auto auto auto auto 1fr; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.review-row { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
 .review-row .tile { width: 26px; height: 36px; }
 .review-row small { color: var(--text-2); }
 .review a { display: inline-block; margin-top: 6px; }

@@ -28,7 +28,8 @@ export function makeCoach(mode) {
     const p = s.players[me];
     if (!p?.hand) return null;
     if (s.phase === 'discard' && s.currentTurn === me) {
-      ranks = C.rankDiscards(p.hand, p.melds, seen(s));
+      ranks = C.rankDiscards(p.hand, p.melds, seen(s), true,
+        [p.seatWind, s.roundWind].map(value => C.kind({ suit: 'wind', value })).concat(31, 32, 33));
       if (Mahjong.checkWin(p.hand, p.melds, s.ruleset)) return { press: '#btn-win', head: 'Press Win', why: 'your hand is complete' };
       const best = ranks[0], count = C.countsOf(p.hand);
       const four = p.hand.find(t => count[C.kind(t)] === 4), added = p.hand.find(t => p.melds.some(m => m.type === 'pong' && C.kind(m.tiles[0]) === C.kind(t)));
@@ -101,8 +102,9 @@ export function makeCoach(mode) {
       // The worst ones, one per better tile, so the three lessons differ.
       const better = new Set(), weak = throws.filter(x => !x.good).sort((a, b) => b.loss - a.loss)
         .filter(x => { const k = x.best ? C.kind(x.best) : 'win'; return !better.has(k) && better.add(k); });
+      for (const t of throws) if (!t.good && !weak.includes(t)) weak.push(t);   // then repeats, up to three rows
       for (const t of weak.slice(0, 3))
-        box.append(h('div', 'review-row', h('span', '', 'You discarded'), tileGroup([t.tile]), t.best ? h('span', '', 'better was') : null, t.best ? tileGroup([t.best]) : null, h('small', '', t.why)));
+        box.append(h('div', 'review-row', h('span', '', 'You discarded'), tileGroup([t.tile]), h('small', '', t.why), t.best ? h('span', '', 'Better:') : null, t.best ? tileGroup([t.best]) : null));
       if (!ok && n >= 5) { const a = h('a', '', 'Practise choosing what to discard'); a.href = '/?lesson=throw'; box.append(a); }
       detail.append(box);
     },

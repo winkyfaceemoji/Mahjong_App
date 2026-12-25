@@ -73,8 +73,9 @@ const links = (c, k) => {
   if (k < 27) for (const d of [-2, -1, 1, 2]) { const j = k + d; if (j >= 0 && Math.floor(j / 9) === Math.floor(k / 9)) s += c[j] ? 3 - Math.abs(d) : 0; }
   return s;
 };
-// Every possible discard, best first. `seen` = counts of tiles visible outside this hand.
-export function rankDiscards(hand, melds = [], seen = null, pairsOk = true) {
+// Every possible discard, best first. `seen` = counts of tiles visible outside this hand;
+// `scoring` = kinds whose triplet scores (own wind, round wind, dragons), kept longer when tied.
+export function rankDiscards(hand, melds = [], seen = null, pairsOk = true, scoring = []) {
   const c = countsOf(hand), done = new Map();
   for (const t of hand) {
     if (t.suit === 'flower') continue;
@@ -84,7 +85,7 @@ export function rankDiscards(hand, melds = [], seen = null, pairsOk = true) {
     const edge = k >= 27 ? 0 : 4 - Math.abs((k % 9) - 4);
     done.set(k, { tile: t, away: h.away, helps: h.tiles, total: h.total, link, edge });
   }
-  return [...done.values()].sort((a, b) => a.away - b.away || b.total - a.total || a.link - b.link || a.edge - b.edge);
+  return [...done.values()].sort((a, b) => a.away - b.away || b.total - a.total || a.link - b.link || scoring.includes(kind(a.tile)) - scoring.includes(kind(b.tile)) || a.edge - b.edge);
 }
 // Is taking this discard worth it? Compares the hand before and after (with its best discard).
 export function judgeClaim(hand, melds, use, discard, type, pairsOk = true) {

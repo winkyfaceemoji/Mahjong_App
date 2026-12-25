@@ -285,10 +285,14 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); cur
   body:has(.chat-widget:not(.collapsed)) #game-wrap { margin-right: 348px; --dock-tile-w: 44px; --tw: 24px; }
 }
 .player-chat-msg {
-  position: fixed; display: none; z-index: 50; width: max-content; max-width: min(240px, calc(100vw - 16px));
-  padding: 7px 12px; background: var(--dialog); color: var(--text); border: 1px solid var(--control); border-radius: var(--radius);
-  overflow-wrap: anywhere; pointer-events: none;
+  position: fixed; display: none; z-index: 50; width: max-content;
+  /* The border is the vertical padding: real padding would show a sliver of the cut line. */
+  padding: 0 6px; line-height: 1.25; background: var(--dialog); color: var(--text); border: 5px solid var(--dialog); border-radius: var(--radius);
+  overflow: hidden; overflow-wrap: anywhere; pointer-events: none;
 }
+.player-chat-msg.open { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* The standings already hold every total, so the match-over card stays short. */
+#game-over-card:has(#final-standings:not(.hidden)) .score-totals { display: none; }
 
 /* ─── Scoring-rules editor (lobby + sandbox) ─── */
 .rs-editor { font-size: 14px; }

@@ -28,5 +28,6 @@ Rejected: restyling the overlays and keeping their JS positions.
 
 - Don't add overlays over tiles, the wall count or the status line. Give new information
   its own reserved space.
-- Chat messages are the one JS-placed element. They anchor to the name tags.
+- Chat messages are the one JS-placed element. They anchor beside the name tags, cut to two
+  lines, so they never cover tiles.
 - The 3D client keeps its puck (`js3d/token.js`).

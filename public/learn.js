@@ -61,7 +61,7 @@ function play(step, round) {
     solved = true;
     p.forEach(x => { opts[x].classList.remove('picked'); opts[x].classList.add('ok'); });
     opts.forEach(o => { o.disabled = true; });
-    msg.className = 'lesson-msg good'; msg.textContent = `Yes. ${q.why(p)}`;
+    msg.className = 'lesson-msg good'; msg.textContent = `Right. ${q.why(p)}`;
     const show = q.showWith ? q.showWith(p[0]) : q.show;
     if (show) below.replaceChildren(...show.map(g => tileGroup(g)));
     const next = button('Next', () => { round.next(); play(step, round); }, 'main');

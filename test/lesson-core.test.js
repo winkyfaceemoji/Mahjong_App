@@ -71,6 +71,18 @@ function check(name, fn) { try { fn(); passed++; console.log('  ✓', name); }
     const bad = L.newRound('tiles'); bad.miss(); bad.next(); bad.miss(); bad.next(); while (!bad.over()) bad.next();
     assert.strictEqual(bad.score(), 6); assert.strictEqual(bad.passed(), false);
   });
+  check('take it or pass agrees with the coach over every legal claim', () => {
+    const G = require('../mahjong');
+    for (let i = 0; i < 1500; i++) {
+      const q = L.makeQuestion('claim', i % 2 === 1), melds = q.hand.length === 13 ? [] : [{}, {}], d = q.offer, opts = [];
+      const same = q.hand.filter(t => C.kind(t) === C.kind(d));
+      if (same.length >= 2) opts.push({ type: 'pong', use: same.slice(0, 2) });
+      if (same.length === 3) opts.push({ type: 'kong', use: same });
+      for (const o of G.getChowOptions(q.hand, d)) opts.push({ type: 'chow', use: o.filter(t => t !== d) });
+      const take = C.adviseClaim(q.hand, melds, d, opts).best !== 'pass';
+      assert.strictEqual(q.right([0]), take, q.hand.map(C.tileName).join(', ') + ' + ' + C.tileName(d));
+    }
+  });
   check('table steps need enough good throws', () => {
     assert.strictEqual(L.tablePass('coach', 0, 3), true);
     assert.strictEqual(L.tablePass('hint', 7, 10), true); assert.strictEqual(L.tablePass('hint', 6, 10), false);

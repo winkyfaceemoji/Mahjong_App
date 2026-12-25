@@ -5,7 +5,7 @@
 //   hand    = tiles the question is about (given: 'hand' shows it above the options,
 //             'options' means the options ARE the hand)
 //   options = [{ tiles } | { label }]; pick = how many to tap (1 or 3); show = groups to show after a right answer
-import { kind, countsOf, away, helpful, rankDiscards, judgeClaim, groupHand, isGoodThrow, whyThrow, whyWorse, tileName, tileOfKind } from './coach-core.js';
+import { kind, countsOf, away, helpful, rankDiscards, adviseClaim, groupHand, isGoodThrow, whyThrow, whyWorse, tileName, tileOfKind } from './coach-core.js';
 
 const T = str => str.split(' ').map((x, i) => ({
   suit: { m: 'man', p: 'pin', b: 'bam', w: 'wind', d: 'dragon' }[x[0]],
@@ -154,16 +154,19 @@ const MAKE = {
       while (ks.length < n) { const s = rnd(3) * 9 + rnd(8); if (rnd(2) && ks.length < n - 1) ks.push(s, s + 1); else { const k = rnd(34); ks.push(k); if (rnd(2) && ks.length < n) ks.push(k); } }
       const triplet = rnd(2) === 0, hand = toTiles(ks), d = pickOne(ks) + (triplet ? 0 : pickOne([-1, 1]));
       if (d < 0 || d > 33 || !legal([...ks, d]) || away(hand, melds) < 1) return null;
-      const got = k => hand.find(t => kind(t) === k), uses = [];
-      const same = hand.filter(t => kind(t) === d);
-      if (triplet) { if (same.length !== 2) return null; uses.push(same); }
-      else { if (same.length > 1 || d >= 27) return null;
-        for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) if (Math.floor((d + a) / 9) === Math.floor(d / 9) && Math.floor((d + b) / 9) === Math.floor(d / 9) && got(d + a) && got(d + b)) uses.push([got(d + a), got(d + b)]); }
-      if (uses.length !== 1) return null;
-      const dt = tile(d), use = uses[0], yes = judgeClaim(hand, melds, use, dt, triplet ? 'pong' : 'chow').closer;
+      // Every legal way to take it, judged as the coach would at the table.
+      const got = k => hand.find(t => kind(t) === k), same = hand.filter(t => kind(t) === d), ways = [];
+      if (same.length >= 2) ways.push({ type: 'pong', use: same.slice(0, 2) });
+      if (same.length === 3) ways.push({ type: 'kong', use: same });
+      if (d < 27) for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) {
+        const row = k => k >= 0 && Math.floor(k / 9) === Math.floor(d / 9);
+        if (row(d + a) && row(d + b) && got(d + a) && got(d + b)) ways.push({ type: 'chow', use: [got(d + a), got(d + b)] });
+      }
+      if (!ways.length) return null;
+      const dt = tile(d), { best, use } = adviseClaim(hand, melds, dt, ways), yes = best !== 'pass';
       if (yes !== want) return null;
       return { ask: `${melds.length ? 'Two sets are already on the table. ' : ''}The player before you discards this. Take it?`, given: 'hand', hand, offer: dt, options: [{ label: 'Take it' }, { label: 'Pass' }], right: ([i]) => (i === 0) === yes,
-        show: yes ? [[use[0], dt, use[1]].sort((a, b) => kind(a) - kind(b))] : groups(hand),
+        show: yes ? [[...use, dt].sort((a, b) => kind(a) - kind(b))] : groups(hand),
         why: () => yes ? 'It finishes a set and brings you closer to winning.' : 'Taking it would not bring you closer, and it shows everyone part of your hand.',
         wrong: () => yes ? 'Look again: it finishes a set you need.' : 'Not this time: taking it leaves you no closer to winning.' };
     });
