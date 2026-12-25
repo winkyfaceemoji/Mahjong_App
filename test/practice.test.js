@@ -19,7 +19,7 @@ const ids = ts => ts.map(t => t.id);
   a.emit('createRoom', { playerName: 'Learner' });
   const { code, token } = await once(a, 'roomCreated');
   for (let i = 0; i < 3; i++) a.emit('addBot', { difficulty: 'easy' });
-  a.emit('setTimers', { turnTimer: 0, reactTimer: 15 });
+  a.emit('setTimers', { turnTimer: 0, reactTimer: 0 });
   const dealt = once(a, 'gameUpdate', s => s.phase === 'discard' && s.currentTurn === 0);
   a.emit('startGame');
   const s = await dealt;
@@ -33,6 +33,21 @@ const ids = ts => ts.map(t => t.id);
   const back = once(a, 'gameUpdate', x => !x.handArranged);
   a.emit('organizeHand'); assert.ok(tidy(await back));
   console.log('  ✓ dragging sticks, Sort goes back to tidy');
+
+  // Practice has no clock: a tile you may take waits for you.
+  const mine = st => st.phase === 'claim' && st.lastDiscardPlayer !== 0
+    && getValidClaims(st.players[0].hand, st.players[0].melds, st.lastDiscard, st.lastDiscardPlayer === 3, st.ruleset).length > 0;
+  let open = null;
+  const wait = st => { if (mine(st)) open = st; else if (st.phase === 'discard' && st.currentTurn === 0) a.emit('discard', { tileId: st.players[0].hand.at(-1).id }); };
+  a.on('gameUpdate', wait);
+  a.emit('requestState');
+  await once(a, 'gameUpdate', mine);
+  a.off('gameUpdate', wait);
+  assert.strictEqual(open.claimDeadline, null, 'no deadline at a practice table');
+  await new Promise(r => setTimeout(r, 1500));
+  const still = once(a, 'gameUpdate'); a.emit('requestState');
+  assert.ok(mine(await still), 'the choice is still open');
+  console.log('  ✓ a tile you may take waits until you answer');
 
   a.on('gameUpdate', st => {
     if (st.phase === 'discard' && st.currentTurn === 0) a.emit('discard', { tileId: st.players[0].hand.at(-1).id });

@@ -27,7 +27,7 @@ export function makeCoach(mode) {
   // What to do now, or null when there is nothing to decide.
   function advise(s, responded) {
     const p = s.players[me];
-    if (!p?.hand || responded) return null;
+    if (!p?.hand) return null;
     if (s.phase === 'discard' && s.currentTurn === me) {
       ranks = C.rankDiscards(p.hand, p.melds, seen(s));
       if (Mahjong.checkWin(p.hand, p.melds, s.ruleset)) return { press: '#btn-win', head: 'Press Win', why: 'your hand is complete' };
@@ -38,6 +38,7 @@ export function makeCoach(mode) {
       if (kong && s.wallCount) return { press: '#self-panel .kong-btn', head: 'Press Kong', why: 'four of a kind counts as a set, and you draw again' };
       return { tile: best.tile, head: `Throw the ${C.tileName(best.tile)}`, why: C.whyThrow(best, p.hand) };
     }
+    if (responded) return null; // already took it or passed
     if (s.phase === 'rob' && s.robKong && s.robKong.seat !== me && Mahjong.checkWin([...p.hand, s.robKong.tile], p.melds, s.ruleset))
       return { press: '#claim-panel .win-btn', head: 'Press Rob', why: 'their tile finishes your hand' };
     if (s.phase !== 'claim' || s.lastDiscardPlayer === me || !s.lastDiscard) return null;
@@ -93,7 +94,7 @@ export function makeCoach(mode) {
       const log = readLog(state);
       log.throws.push({ good, tile: t, best: won ? null : best.tile, why: good ? '' : won ? 'your hand had already won' : C.whyWorse(r, best), loss: won ? 1e6 : (r.away - best.away) * 1000 + best.total - r.total });
       sessionStorage.setItem(LOG, JSON.stringify(log));
-      praise = good ? 'Good throw' : won ? 'That hand had already won' : `The ${C.tileName(best.tile)} was the better throw`;
+      praise = good ? 'Good throw' : won ? 'That hand had already won' : mode === 'hint' ? 'There was a better throw. Press Hint next time' : `The ${C.tileName(best.tile)} was the better throw`;
     },
     // The hand is over: score it, save progress, show the weaker throws.
     over(detail) {

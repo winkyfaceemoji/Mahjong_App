@@ -13,7 +13,7 @@ const fail = m => { console.error('SMOKE FAILED:', m); done(1); };
 setTimeout(() => fail('timed out'), 60000);
 const ok = m => console.log('  ✓', m);
 const once = (s, e, want = () => true) => new Promise((r, no) => {
-  const t = setTimeout(() => no(new Error(`no ${e}`)), 40000);
+  const t = setTimeout(() => no(new Error(`no ${e} within 20 s`)), 20000);
   const h = d => { if (want(d)) { clearTimeout(t); s.off(e, h); r(d); } }; s.on(e, h);
 });
 
@@ -66,7 +66,7 @@ const once = (s, e, want = () => true) => new Promise((r, no) => {
   const heard = once(c, 'chatMessage', m => m.text === 'hello'); b.emit('chat', { text: 'hello' }); await heard;
   const over = Promise.all([once(b, 'gameOver'), once(c, 'gameOver')]);
   b.emit('startGame'); await over;
-  const next = once(c, 'gameUpdate', g => g.handNumber === 1);
+  const next = once(c, 'gameUpdate', g => g.phase === 'discard' && g.discardPile.length === 0);
   b.emit('nextHandVote', { value: true }); c.emit('nextHandVote', { value: true }); await next;
   ok('two friends join by code, chat, finish a hand and start the next');
   console.log('\nSMOKE PASSED'); srv.removeAllListeners('exit'); done(0);

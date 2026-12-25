@@ -23,16 +23,16 @@ export const STEPS = [
   { id: 'shapes', stage: 'Patterns', title: 'Strong shapes', sub: 'Which pairs of tiles to keep', pic: T('m4 m5'), lesson: true, intro: [
     ['Open: the best', 'A 3 or a 6 finishes it: 8 tiles.', T('m4 m5')], ['Gap', 'Only a 5 finishes it: 4 tiles.', T('m4 m6')], ['Edge', 'Only a 3 finishes it: 4 tiles.', T('m1 m2')], ['Pair', 'Only 2 more are left.', T('m4 m4')]] },
   { id: 'win', stage: 'Patterns', title: 'Is it a win?', sub: 'Four sets and a pair', pic: T('dG dG dG'), lesson: true, intro: [
-    ['A winning hand', 'Four sets and one pair: 14 tiles.', T('m1 m2 m3 p4 p5 p6 b2 b2 b2 dG dG dG wS wS')], ['Not yet', 'Three sets, a pair, and two dots that still need a third.', T('m1 m2 m3 p4 p5 b2 b2 b2 dG dG dG wS wS wN')]] },
+    ['A winning hand', 'Four sets and one pair: 14 tiles.', T('m1 m2 m3 p4 p5 p6 b2 b2 b2 dG dG dG wS wS')], ['Not yet', 'Three sets and a pair. The 4 and 5 of dots still need a third, and the North wind is spare.', T('m1 m2 m3 p4 p5 b2 b2 b2 dG dG dG wS wS wN')]] },
   { id: 'wait', stage: 'Patterns', title: 'What are you waiting for?', sub: 'Find the tile that wins', pic: T('p6 p7'), lesson: true, intro: [
-    ['Waiting on a sequence', 'A 5 or an 8 of dots wins.', T('b2 b2 b2 p6 p7 wS wS')], ['Waiting on a pair', 'Another West wind wins.', T('b2 b3 b4 p7 p7 p7 wW')], ['Waiting on two pairs', 'A 9 of bamboo or an East wind wins.', T('m3 m4 m5 b9 b9 wE wE')]] },
+    ['Waiting on a sequence', 'Two sets are already on the table. A 5 or an 8 of dots wins.', T('b2 b2 b2 p6 p7 wS wS')], ['Waiting on a pair', 'Two sets on the table. Another West wind wins.', T('b2 b3 b4 p7 p7 p7 wW')], ['Waiting on two pairs', 'Two sets on the table. A 9 of bamboo or an East wind wins.', T('m3 m4 m5 b9 b9 wE wE')]] },
   { id: 'throw', stage: 'Decisions', title: 'Choose what to throw', sub: 'Keep tiles that work together', pic: T('wN m4 m5'), lesson: true, intro: [
-    ['Throw lonely tiles first', 'The North wind has no partner here.', T('m2 m3 m4 p5 p6 b7 b7 wN')], ['Then weak shapes', '4 and 5 are open. 1 and 2 are an edge, so break those.', T('m4 m5 p1 p2 b7 b7 b7 dR')]] },
+    ['Throw lonely tiles first', 'The North wind has no partner here.', T('m2 m3 m4 p5 p6 b7 b7 wN')], ['Then weak shapes', 'No lonely tiles here. 4 and 5 are open, 1 and 2 are an edge, so break those.', T('m4 m5 p1 p2 b4 b5 b7 b7')]] },
   { id: 'claim', stage: 'Decisions', title: 'Take it or pass', sub: 'When another tile really helps', pic: T('p5 p5 p5'), lesson: true, intro: [
     ['Take it', 'Someone throws a 7: it finishes your 5 and 6.', T('p5 p6')], ['Pass', 'You already have 6, 7, 8. Another 7 only breaks it up.', T('p6 p7 p8')], ['Who from', 'Triplets: from anyone. Sequences: only from the player before you.', T('p5 p5 p5')]] },
   { id: 'name', stage: 'Decisions', title: 'Name the hand', sub: 'Patterns that score more', pic: T('p1 p2 p3'), lesson: true, intro: [
-    ['All Sequences: 1', 'No triplets.', T('m1 m2 m3 p4 p5 p6 b2 b3 b4 b7 b8 b9 m5 m5')], ['All Triplets: 3', 'No sequences.', T('m3 m3 m3 p8 p8 p8 b1 b1 b1 wN wN wN p2 p2')],
-    ['Half Flush: 3', 'One suit plus winds or dragons.', T('b1 b2 b3 b5 b6 b7 b9 b9 b9 wE wE wE dG dG')], ['Full Flush: 7', 'One suit and nothing else.', T('p1 p2 p3 p3 p4 p5 p6 p7 p8 p7 p7 p7 p9 p9')]] },
+    ['All Sequences: 1 faan', 'No triplets.', T('m1 m2 m3 p4 p5 p6 b2 b3 b4 b7 b8 b9 m5 m5')], ['All Triplets: 3 faan', 'No sequences.', T('m3 m3 m3 p8 p8 p8 b1 b1 b1 wN wN wN p2 p2')],
+    ['Half Flush: 3 faan', 'One suit plus winds or dragons.', T('b1 b2 b3 b5 b6 b7 b9 b9 b9 wE wE wE dG dG')], ['Full Flush: 7 faan', 'One suit and nothing else.', T('p1 p2 p3 p3 p4 p5 p6 p7 p8 p7 p7 p7 p9 p9')]] },
   { id: 'coach', stage: 'At the table', title: 'With the coach', sub: 'Advice on every turn', pic: T('dR dR dR') },
   { id: 'hint', stage: 'At the table', title: 'With hints', sub: 'Advice only when you ask', pic: T('dG dG dG') },
   { id: 'solo', stage: 'At the table', title: 'On your own', sub: 'No help, just you', pic: T('wE wS wW') },
@@ -67,7 +67,7 @@ const MAKE = {
   tiles(hard) {
     const k = rnd(34), ks = mix([k, ...(hard ? mix(nearby(k)).slice(0, 4) : others(3, x => x === k))]);
     const tip = k === 18 ? 'The bird is the 1 of bamboo.' : k < 9 ? 'The number is on top.' : k < 18 ? 'Count the circles.' : k < 27 ? 'Count the sticks.' : k < 31 ? 'Winds have one large blue character.' : k === 33 ? 'The white dragon is an empty frame.' : 'Dragons have one large character.';
-    return { ask: `Tap the ${name(k)}`, hand: [], options: single(ks), right: ([i]) => ks[i] === k, why: () => tip, wrong: ([i]) => `That is the ${name(ks[i])}.` };
+    return { ask: `Click the ${name(k)}`, hand: [], options: single(ks), right: ([i]) => ks[i] === k, why: () => tip, wrong: ([i]) => `That is the ${name(ks[i])}.` };
   },
   sets(hard) {
     const triplet = rnd(3) === 0, s = rnd(3) * 9 + rnd(7), gapAt = hard ? pickOne([0, 1, 1, 2]) : pickOne([0, 2]);
@@ -77,7 +77,7 @@ const MAKE = {
     const good = triplet ? have[0] : s + gapAt;
     const bad = hard ? mix(nearby(good).filter(k => !fits(k))).slice(0, 4) : others(3, fits);
     const ks = mix([good, ...bad]);
-    return { ask: 'Tap the tile that finishes this set', given: 'hand', hand: toTiles(have), options: single(ks), right: ([i]) => fits(ks[i]),
+    return { ask: 'Click the tile that finishes this set', given: 'hand', hand: toTiles(have), options: single(ks), right: ([i]) => fits(ks[i]),
       why: () => triplet ? 'Three of the same tile is a triplet.' : 'Three in a row in one suit is a sequence.',
       wrong: ([i]) => ks[i] >= 27 && !triplet ? 'Winds and dragons never make sequences.' : !triplet && Math.floor(ks[i] / 9) !== Math.floor(have[0] / 9) ? 'All three tiles must be the same suit.' : triplet ? 'A triplet needs the same tile again.' : 'Those three are not in a row.' };
   },
@@ -85,7 +85,7 @@ const MAKE = {
     const hand = until(() => { const ks = [...anySet(), ...Array.from({ length: hard ? 7 : 4 }, () => rnd(34))]; return legal(ks) && toTiles(ks); });
     const isSet = p => { const k = p.map(i => kind(hand[i])).sort((a, b) => a - b);
       return k[0] === k[2] || (k[2] < 27 && k[1] === k[0] + 1 && k[2] === k[0] + 2 && Math.floor(k[0] / 9) === Math.floor(k[2] / 9)); };
-    return { ask: 'Tap the three tiles that make a set', given: 'options', hand, options: hand.map(t => ({ tiles: [t] })), pick: 3, right: isSet,
+    return { ask: 'Click the three tiles that make a set', given: 'options', hand, options: hand.map(t => ({ tiles: [t] })), pick: 3, right: isSet,
       why: p => kind(hand[p[0]]) === kind(hand[p[1]]) ? 'That is a triplet.' : 'That is a sequence.', wrong: () => 'Those three are not a set. Look for three in a row in one suit, or three the same.' };
   },
   shapes(hard) {
@@ -100,7 +100,7 @@ const MAKE = {
     if (!hard && rnd(3) === 0) kinds.splice(0, 3, ...mix([pickOne(['gap', 'edge']), 'pair', 'apart']));
     const sh = kinds.map(k => make[k]()), top = Math.max(...sh.map(s => s[1]));
     const says = s => s[1] ? `Only ${s[2]} ${s[1] === 8 ? 'finish' : 'finishes'} that one: ${s[1]} tiles.` : 'Those two are too far apart to make a set.';
-    return { ask: 'Tap the shape with the most ways to become a set', hand: [], options: sh.map(s => ({ tiles: toTiles(s[0]) })), right: ([i]) => sh[i][1] === top,
+    return { ask: 'Click the shape with the most ways to become a set', hand: [], options: sh.map(s => ({ tiles: toTiles(s[0]) })), right: ([i]) => sh[i][1] === top,
       why: ([i]) => `${sh[i][2][0].toUpperCase()}${sh[i][2].slice(1)} ${top === 8 ? 'both finish' : 'finishes'} it: ${top} tiles.`, wrong: ([i]) => says(sh[i]) };
   },
   win(hard) {
@@ -128,7 +128,7 @@ const MAKE = {
       const near = mix([...new Set(ks.flatMap(nearby))].filter(k => !wins.includes(k) && c[k] < 4)).slice(0, hard ? 4 : 3);
       if (near.length < 3) return null;
       const opts = mix([good, ...near]), hand = toTiles(ks), said = wins.map(name);
-      return { ask: melds ? 'Two sets are already on the table. Tap the tile that wins' : 'Tap the tile that wins', given: 'hand', hand, options: single(opts), right: ([i]) => wins.includes(opts[i]),
+      return { ask: melds ? 'Two sets are already on the table. Click the tile that wins' : 'Click the tile that wins', given: 'hand', hand, options: single(opts), right: ([i]) => wins.includes(opts[i]),
         show: null, showWith: i => groups([...hand, tile(opts[i])]),
         why: () => said.length === 1 ? 'That is the only tile that wins.' : `You win with ${said.length} different tiles: the ${said.slice(0, -1).join(', the ')} or the ${said.at(-1)}.`,
         wrong: ([i]) => `The ${name(opts[i])} leaves tiles without a set.` };
@@ -143,8 +143,8 @@ const MAKE = {
       if (best.away < 0 || away(hand, melds) < 0) return null;
       const by = i => r.find(x => kind(x.tile) === kind(hand[i])), good = i => isGoodThrow(by(i), best);
       if (hand.filter((_, i) => good(i)).length > (hard ? 3 : 2)) return null;
-      return { ask: melds.length ? 'Two sets are already on the table. Tap the tile to throw' : 'Tap the tile to throw', given: 'options', hand, options: hand.map(t => ({ tiles: [t] })), right: ([i]) => good(i),
-        why: ([i]) => cap(`${whyThrow(by(i), hand)}.`), wrong: ([i]) => cap(`${the(hand[i])} is worth keeping: throwing it ${whyWorse(by(i), best).replace(/^it took/, 'takes').replace(/^it left/, 'leaves')}.`) };
+      return { ask: melds.length ? 'Two sets are already on the table. Click the tile to throw' : 'Click the tile to throw', given: 'options', hand, options: hand.map(t => ({ tiles: [t] })), right: ([i]) => good(i),
+        why: ([i]) => cap(`${whyThrow(by(i), hand, best)}.`), wrong: ([i]) => cap(`${the(hand[i])} is worth keeping: throwing it ${whyWorse(by(i), best).replace(/^it took/, 'takes').replace(/^it left/, 'leaves')}.`) };
     });
   },
   claim(hard) {

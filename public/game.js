@@ -125,6 +125,7 @@ socket.on('gameUpdate', state => {
 });
 
 socket.on('gameOver', (result) => {
+  claimResponded = false; // a win or pass that ended this hand must not mute the next one
   resetVotes();   // a fresh hand-over screen starts with no votes cast
   const { type, winnerName, discarderName } = result;
   const wins = winnerName === 'You' ? 'You win' : `${winnerName} wins`;

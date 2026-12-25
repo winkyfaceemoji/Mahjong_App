@@ -61,6 +61,13 @@ const T = s => s.split(' ').map(x => ({ suit: S[x[0]], value: V[x[1]] || +x[1], 
     const hand = T('m1 m2 m3 p6 p7 p8 b2 b3 b4 b9 b9 wE wE');
     for (const l of ['easy', 'normal', 'hard']) assert.deepStrictEqual(B.decideClaim(hand, [], T('wE')[0], false, l), { type: 'win' });
   });
+  check('only the best throw is called the most helpful', () => {
+    const h = T('m4 m6 m7 m8 p1 p2 p3 p6 p7 p7 p8 b2 b3 b3'), r = C.rankDiscards(h), top = r[0];
+    const other = r.find(x => C.isGoodThrow(x, top) && x.total < top.total);
+    assert.ok(other, 'two good throws with different counts');
+    assert.match(C.whyThrow(top, h, top), /the most/);
+    assert.doesNotMatch(C.whyThrow(other, h, top), /the most/);
+  });
   check('choosing a throw stays quick', () => {
     const t0 = Date.now();
     for (let i = 0; i < 100; i++) C.rankDiscards(M.shuffle(M.createDeck().filter(t => t.suit !== 'flower')).slice(0, 14));

@@ -102,7 +102,10 @@ const REACT_TIMER_MIN = 1, REACT_TIMER_MAX = 15;
 // Present players are never rushed while the clock is off. Env-tunable (tests lower it).
 const DISCONNECT_FALLBACK_MS = Number(process.env.DISCONNECT_FALLBACK_MS) || 30000;
 
-const reactWindowMs = room => (room.reactTimer || DEFAULT_REACT_TIMER) * 1000;
+// reactTimer 0 = no clock, honoured only with one human at the table (practice), so
+// nobody can hold up a game with friends.
+const reactWindowMs = room => room.reactTimer === 0 && room.players.filter(p => !p.isBot).length <= 1
+  ? 0 : (room.reactTimer || DEFAULT_REACT_TIMER) * 1000;
 
 function clampTurnTimer(v) {
   const n = Math.round(Number(v));
@@ -112,6 +115,7 @@ function clampTurnTimer(v) {
 function clampReactTimer(v) {
   const n = Math.round(Number(v));
   if (!Number.isFinite(n)) return DEFAULT_REACT_TIMER;
+  if (Number(v) === 0) return 0;                                // no clock (see reactWindowMs)
   return Math.min(REACT_TIMER_MAX, Math.max(REACT_TIMER_MIN, n)); // 1..15
 }
 
@@ -686,11 +690,12 @@ function openRobWindow(room, seat, tile, meldIndex) {
   g.robKong = { seat, tile, meldIndex };
   g.claims = {};
   g.passes = new Set();
-  g.claimDeadline = Date.now() + reactWindowMs(room);
+  const windowMs = reactWindowMs(room);
+  g.claimDeadline = windowMs ? Date.now() + windowMs : null;
   if (g.claimTimeout) clearTimeout(g.claimTimeout);
-  g.claimTimeout = setTimeout(() => {
+  g.claimTimeout = windowMs && setTimeout(() => {
     if (rooms[room.code] === room && room.game === g && g.phase === 'rob') resolveRob(room);
-  }, reactWindowMs(room));
+  }, windowMs);
   broadcast(room);
 }
 
@@ -786,12 +791,13 @@ function doDiscard(room, playerIndex, tileId) {
   g.phase = 'claim';
   g.claims = {};
   g.passes = new Set();
-  g.claimDeadline = Date.now() + reactWindowMs(room);
+  const windowMs = reactWindowMs(room);
+  g.claimDeadline = windowMs ? Date.now() + windowMs : null;
 
   if (g.claimTimeout) clearTimeout(g.claimTimeout);
-  g.claimTimeout = setTimeout(() => {
+  g.claimTimeout = windowMs && setTimeout(() => {
     if (rooms[room.code] === room && room.game === g && g.phase === 'claim') processClaims(room);
-  }, reactWindowMs(room));
+  }, windowMs);
 
   // Fast / solo: auto-pass anyone who can't claim this tile BEFORE broadcasting, so a
   // window that resolves immediately (everyone auto-passed) never flashes a stale claim

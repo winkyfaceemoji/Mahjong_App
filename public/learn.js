@@ -95,7 +95,7 @@ function startPractice(step, card) {
   s.on('roomCreated', ({ code, playerIndex, token }) => {
     sessionStorage.setItem('mahjong', JSON.stringify({ code, playerIndex, token, practice: step.id }));
     for (let i = 0; i < 3; i++) s.emit('addBot', { difficulty: PRACTICE_BOTS[step.id] });
-    s.emit('setTimers', { turnTimer: 0, reactTimer: 15 });
+    s.emit('setTimers', { turnTimer: 0, reactTimer: 0 });
     s.emit('startGame');
   });
   s.on('gameStarted', () => { clearTimeout(fail); location.href = '/game.html'; });

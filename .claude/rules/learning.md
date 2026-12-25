@@ -18,6 +18,10 @@ paths:
 - A lesson question can have several right answers; `right(indices)` decides, and the tests
   check it against `mahjong.js` and `scoring.js`. Use the score screen's hand names.
 - `coach.threw` rates a throw once per `gameState` object, so repeated clicks don't count twice.
+- Practice tables send `reactTimer: 0`: no clock on claims. The server honours it only with
+  one human at the table.
+- `advise` ignores `claimResponded` on your own turn: a win on a discard used to leave it
+  set and silence the coach at the start of the next hand.
 - A session with `practice` set never resumes from the home screen: `/` clears it.
 - Step pass marks (`tablePass`) and the good-throw rule (`isGoodThrow`) are the only
   definition of "good"; the review, the lessons and the coach's praise all use them.

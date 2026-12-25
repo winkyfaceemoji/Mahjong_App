@@ -133,14 +133,14 @@ const list = names => names.length < 2 ? names.join('') : names.length > 3 ? `${
 // A throw is good when it keeps the hand as close to winning as the best one and
 // leaves at least 80% as many helpful tiles.
 export const isGoodThrow = (r, best) => r.away === best.away && r.total >= best.total * 0.8;
-export function whyThrow(r, hand) {
+export function whyThrow(r, hand, best = r) {
   const c = countsOf(hand), k = kind(r.tile);
   if (r.away === 0 && r.total > 0) return `then you win with the ${list(r.helps.map(h => tileName(tileOfKind(h.kind))))}`;
   if (c[k] === 1 && !near(c, k)) return 'nothing else in your hand goes with it';
-  return `it leaves the most tiles that help you, ${r.total} of them`;
+  return r.total < best.total ? `it still leaves ${r.total} tiles that bring you closer` : `it leaves the most tiles that bring you closer, ${r.total} of them`;
 }
 export function whyWorse(r, best) {
-  return r.away > best.away ? 'it took you a step back from winning' : `it left ${r.total} helpful tiles instead of ${best.total}`;
+  return r.away > best.away ? 'it took you a step back from winning' : `it left ${r.total} tiles that bring you closer, not ${best.total}`;
 }
 // The best answer to a discard you may take: { best: 'win'|'pong'|'chow'|'kong'|'pass', use }.
 // options = [{ type, use }], the legal claims.
