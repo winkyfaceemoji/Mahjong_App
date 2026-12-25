@@ -5,11 +5,13 @@
    hover popout. Dock layout + hover rules are appended in later tasks. */
 
 :root {
-  --tile-bg: #fdfbf3;
-  --tile-border: #b9ae93;
-  --tile-edge: #cfc4a8;              /* the tile's thickness, seen from above */
-  --tile-back: #3f6f57;
-  --tile-mark: #fbbf24;              /* selected, newest discard */
+  --tile-bg: #fffef0;
+  --tile-border: #c8a96e;
+  --tile-edge: #a58a55;              /* the tile's thickness, seen from above */
+  --tile-back: #2e7d56;
+  --tile-back-edge: #1f5e40;
+  --tile-mark: #f0c040;              /* drawn tile, newest discard */
+  --tile-selected: #4caf50;
 }
 
 /* ── Tile card ── */
@@ -40,22 +42,22 @@
 .tile-flower .tile-glyph, .tile-flower .tile-label { color: var(--flower, #d81b60); }
 
 /* CSS tile-back (face-down). No glyph, no image. */
-.tile.tile-back { background: var(--tile-back); border-color: var(--tile-bg); }
+.tile.tile-back { background: repeating-linear-gradient(45deg, var(--tile-back) 0 5px, var(--tile-back-edge) 5px 10px); border-color: var(--tile-bg); }
 
 /* State modifiers (work for <img>, CSS-back, and flower tiles alike). */
 .tile.clickable { cursor: pointer; }
 .tile.can-drag { cursor: grab; touch-action: none; }  /* touch drags the tile, not the page */
 .tile.can-drag.clickable { cursor: pointer; }
 .drag-placeholder {
-  border: 2px dashed rgba(251, 191, 36, 0.6);
+  border: 2px dashed rgba(240, 192, 64, 0.6);
   border-radius: 6px;
-  background: rgba(251, 191, 36, 0.08);
+  background: rgba(240, 192, 64, 0.08);
   flex-shrink: 0;
   box-sizing: border-box;
 }
 .tile.selected {
   transform: translateY(-12px);
-  outline: 3px solid var(--tile-mark); outline-offset: 0;
+  outline: 3px solid var(--tile-selected); outline-offset: 0;
   z-index: 3;
 }
 .tile.last-discard { outline: 2px solid var(--tile-mark); outline-offset: 1px; }
@@ -87,9 +89,9 @@
 .hand-dock-controls { display: flex; flex-direction: column; gap: 6px; }
 .hand-ctrl-btn {
   font: 600 13px/1 system-ui, "Segoe UI", sans-serif; padding: 9px 12px; border-radius: 8px; cursor: pointer;
-  border: 1px solid #707070; background: transparent; color: #fafafa; white-space: nowrap;
+  border: 1px solid #8a9a90; background: transparent; color: #fafafa; white-space: nowrap;
 }
-.hand-ctrl-btn:hover { background: #262626; }
+.hand-ctrl-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
 /* The hand row: fixed height pre-sized for the tallest lift (hover: 22px translate +
    ~28px scale growth) so selecting / hovering a tile never causes the dock to reflow. */

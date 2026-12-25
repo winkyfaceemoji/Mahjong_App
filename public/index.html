@@ -6,7 +6,7 @@
   <title>Mahjong</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <meta name="theme-color" content="#0d0d0d">
+  <meta name="theme-color" content="#1a6b35">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="shared/hand-dock.css">
   <link rel="stylesheet" href="learn.css">
@@ -382,7 +382,7 @@ socket.on('roomUpdate', (room) => {
   room.players.forEach((p, i) => {
     const li = document.createElement('li');
     const notes = [
-      p.isBot ? `${p.difficulty || 'normal'} bot` : '',
+      p.isBot ? `<span class="bot-${p.difficulty || 'normal'}">${p.difficulty || 'normal'} bot</span>` : '',
       i === 0 ? 'host' : '',
       i === myIndex ? 'you' : '',
       p.account && p.balance != null ? `balance ${p.balance}` : '',
