@@ -22,6 +22,10 @@ paths:
   one human at the table.
 - `advise` ignores `claimResponded` on your own turn: a win on a discard used to leave it
   set and silence the coach at the start of the next hand.
+- `#btn-win` is a static element, so `coach.render` clears `.coach-press` first. Without that,
+  a hint from one hand stayed lit in the next.
+- Colours come from the tokens in `style.css` (see `ui-style.md`); the words for tiles come
+  from `tileName` in `coach-core.js`, which `status-core.js` re-exports.
 - A session with `practice` set never resumes from the home screen: `/` clears it.
 - Step pass marks (`tablePass`) and the good-throw rule (`isGoodThrow`) are the only
   definition of "good"; the review, the lessons and the coach's praise all use them.

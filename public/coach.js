@@ -34,7 +34,7 @@ export function makeCoach(mode) {
       const four = p.hand.find(t => count[C.kind(t)] === 4), added = p.hand.find(t => p.melds.some(m => m.type === 'pong' && C.kind(m.tiles[0]) === C.kind(t)));
       const kong = four && C.away(p.hand.filter(t => C.kind(t) !== C.kind(four)), [...p.melds, {}]) <= best.away
         || added && C.away(p.hand.filter(t => t !== added), p.melds) <= best.away;
-      if (kong && s.wallCount) return { press: '#self-panel .kong-btn', head: 'Press Kong', why: 'four of a kind counts as a set, and you draw again' };
+      if (kong && s.wallCount) return { press: '#self-panel .kong-btn', head: 'Make the kong', why: 'four of a kind counts as a set, and you draw again' };
       return { tile: best.tile, head: `Discard the ${C.tileName(best.tile)}`, why: C.whyThrow(best, p.hand) };
     }
     if (responded) return null; // already took it or passed
@@ -59,6 +59,7 @@ export function makeCoach(mode) {
     render(s, myIndex, responded) {
       state = s; me = myIndex;
       if (s.phase === 'over' || me == null) { line.remove(); return; }
+      document.querySelectorAll('.coach-press').forEach(e => e.classList.remove('coach-press')); // #btn-win outlives a render
       const key = `${handKey(s)}:${s.phase}:${s.currentTurn}:${s.wallCount}:${s.lastDiscard?.id}`;
       if (key !== turn) { turn = key; hinted = false; }
       const mine = s.phase === 'discard' && s.currentTurn === me, a = advise(s, responded);
@@ -68,8 +69,8 @@ export function makeCoach(mode) {
         if (a.press) document.querySelectorAll(a.press)[a.nth || 0]?.classList.add('coach-press');
         line.replaceChildren(h('span', '', h('b', '', a.head), `: ${a.why}`));
       } else if (a) {
-        line.replaceChildren(h('span', '', mine ? 'Click a tile, then click it again to discard it' : 'You can take this tile, or pass'), button('Hint', () => { hinted = true; this.render(state, me, responded); }));
-      } else line.replaceChildren(h('span', '', praise || 'Watch what the others discard'));
+        line.replaceChildren(h('span', '', a.press === '#btn-win' ? 'You can win, or keep playing' : mine ? 'Click a tile, then click it again to discard it' : 'You can take this tile, or pass'), button('Hint', () => { hinted = true; this.render(state, me, responded); }));
+      } else line.replaceChildren(h('span', '', responded ? 'Waiting for the others to answer' : praise || 'Watch what the others discard'));
       document.getElementById('dock').before(line);
     },
     // Rate a throw against the best one, once per turn.
@@ -80,7 +81,7 @@ export function makeCoach(mode) {
       if (!r) return;
       const won = Mahjong.checkWin(p.hand, p.melds, state.ruleset), good = !won && C.isGoodThrow(r, best);
       const log = readLog(state);
-      log.throws.push({ good, tile: t, best: won ? null : best.tile, why: good ? '' : won ? 'your hand had already won' : C.whyWorse(r, best), loss: won ? 1e6 : (r.away - best.away) * 1000 + best.total - r.total });
+      log.throws.push({ good, tile: t, best: won ? null : best.tile, why: good ? '' : won ? 'your hand had already won' : C.whyWorse(r, best, p.hand), loss: won ? 1e6 : (r.away - best.away) * 1000 + best.total - r.total });
       sessionStorage.setItem(LOG, JSON.stringify(log));
       praise = good ? `Good discard: ${C.tileName(t)}` : won ? 'That hand had already won' : mode === 'hint' ? 'There was a better discard. Press Hint next time' : `The ${C.tileName(best.tile)} was the better discard`;
     },
@@ -93,9 +94,10 @@ export function makeCoach(mode) {
       const pct = Math.round(good / n * 100), old = readProgress()[mode] || {}, ok = tablePass(mode, good, n);
       saveStep(mode, { done: ok, best: n >= 5 ? pct : 0 });
       const title = STEPS.find(s => s.id === mode).title, need = Math.round(tableNeed(mode) * 100);
-      const say = ok ? (old.done ? (pct > (old.best || 0) ? 'Your best yet' : `Your best is ${old.best || pct}%`) : `Step done: ${title}`)
-        : n < 5 ? 'Too short to count. Play another hand' : `${need}% finishes this step`;
-      const box = h('div', 'review', h('div', 'review-head', h('b', '', `${good} of ${n} good discards`), h('span', '', say)));
+      const say = ok ? (old.done ? (pct > (old.best || 0) ? 'Your best yet' : `Your best: ${old.best || pct}%`) : `Step done: ${title}`)
+        : n < 5 ? 'Too short to count' : 'Not finished yet';
+      const rule = need ? `This step needs ${need}% good discards in a hand of at least 5.` : 'Playing a hand finishes this step.';
+      const box = h('div', 'review', h('div', 'review-head', h('b', '', `${good} of ${n} good discards`), h('span', '', say)), h('small', '', rule));
       // The worst ones, one per better tile, so the three lessons differ.
       const better = new Set(), weak = throws.filter(x => !x.good).sort((a, b) => b.loss - a.loss)
         .filter(x => { const k = x.best ? C.kind(x.best) : 'win'; return !better.has(k) && better.add(k); });

@@ -137,10 +137,15 @@ export function whyThrow(r, hand, best = r) {
   const c = countsOf(hand), k = kind(r.tile);
   if (r.away === 0 && r.total > 0) return `then you win with the ${list(r.helps.map(h => tileName(tileOfKind(h.kind))))}`;
   if (c[k] === 1 && !near(c, k)) return 'nothing else in your hand goes with it';
-  return r.total < best.total ? `it still leaves ${r.total} tiles that bring you closer` : `it leaves the most tiles that bring you closer, ${r.total} of them`;
+  return r.total < best.total ? `it still leaves ${r.total} good draws` : `it leaves the most good draws: ${r.total} tiles help you`;
 }
-export function whyWorse(r, best) {
-  return r.away > best.away ? 'it took you a step back from winning' : `it left ${r.total} tiles that bring you closer, not ${best.total}`;
+export function whyWorse(r, best, hand) {
+  if (r.away === best.away) return `it left ${r.total} good draws, not ${best.total}`;
+  const c = countsOf(hand), k = kind(r.tile);
+  if (c[k] >= 3) return 'it broke up a triplet';
+  if (c[k] === 2) return 'it broke up a pair';
+  const d = [-1, 1, -2, 2].find(x => k < 27 && k + x >= 0 && Math.floor((k + x) / 9) === Math.floor(k / 9) && c[k + x]);
+  return d ? `it worked with your ${tileName(tileOfKind(k + d))}` : 'it took you a step back from winning';
 }
 // The best answer to a discard you may take: { best: 'win'|'pong'|'chow'|'kong'|'pass', use }.
 // options = [{ type, use }], the legal claims.

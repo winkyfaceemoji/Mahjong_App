@@ -17,8 +17,9 @@ export function button(label, onClick, cls = '') {
 export function tileEl(t, small = true) { const e = makeTileEl(t, { small }); e.title = tileName(t); return e; }
 export const tileGroup = (ts, small = true) => h('span', 'tile-group', ...ts.map(t => tileEl(t, small)));
 // Rows of [title, words, tiles] with the picture beside the words.
-export const pictureRows = rows => h('div', 'picture-rows', ...rows.flatMap(([title, words, ts]) =>
-  [h('div', '', h('b', '', title), h('small', '', words)), tileGroup(ts)]));
+export const pictureRows = rows => h('div', 'picture-rows', ...rows.flatMap(([title, words, ts, names]) =>
+  [h('div', '', h('b', '', title), h('small', '', words)),
+    names ? h('span', 'tile-group named', ...ts.map((t, i) => h('span', '', tileEl(t), h('small', '', names[i])))) : tileGroup(ts)]));
 
 const intro = id => STEPS.find(s => s.id === id).intro;
 const MORE = [
@@ -27,11 +28,11 @@ const MORE = [
   ['All the tiles', 'Names and meanings', 'https://en.wikipedia.org/wiki/Mahjong_tiles'],
 ];
 const TABS = {
-  Tiles: () => ['There are four of every tile.', pictureRows(intro('tiles'))],
-  Sets: () => ['Win with four sets and one pair.', pictureRows([...intro('sets').slice(0, 2),
+  Tiles: () => ['There are four of every tile, but only one of each flower.', pictureRows(intro('tiles'))],
+  Sets: () => ['Win with four sets and one pair. Seven different pairs also win.', pictureRows([...intro('sets').slice(0, 2),
     ['Four of a kind (kong)', 'Counts as one set, and you draw again.', STEPS.find(s => s.id === 'coach').pic.concat(STEPS.find(s => s.id === 'coach').pic[0])],
     intro('win')[0]])],
-  Points: () => ['Any winning hand counts. Rarer hands score more faan (points).', h('div', '', pictureRows(intro('name')), h('p', 'guide-note', 'Extra faan: drawing the winning tile yourself, keeping your hand hidden, a triplet of dragons or of your own wind, and a flower that matches your seat.'))],
+  Points: () => ['Any winning hand counts. Rarer hands score more faan, and each faan pays more points.', h('div', '', pictureRows(intro('name')), h('p', 'guide-note', 'Extra faan: drawing the winning tile yourself, keeping your hand hidden, a triplet of dragons, of your own wind or of the round\'s wind, seven pairs (4 faan), and a flower that matches your seat.'))],
   More: () => ['These open in a new tab. Your game stays here.', h('div', 'guide-links', ...MORE.map(([t, d, url]) => {
     const a = h('a', '', h('b', '', t), h('small', '', `${d} (Wikipedia)`)); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a;
   }))],

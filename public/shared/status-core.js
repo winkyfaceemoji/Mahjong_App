@@ -18,7 +18,7 @@ export function statusLine(gs, myIndex, { canAct = false, canWin = false, respon
     const text = rob
       ? `${who(gs.robKong.seat)} added the ${tileName(gs.robKong.tile)} to a kong`
       : `${who(gs.lastDiscardPlayer)} discarded the ${tileName(gs.lastDiscard)}`;
-    return canAct ? { text: `${text}: ${rob ? 'win with it' : 'claim it'} or pass`, act: true } : { text: `${text}: waiting for the others`, act: false };
+    return canAct ? { text: `${text}: ${rob ? 'win with it' : 'take it'} or pass`, act: true } : { text: `${text}: waiting for the others`, act: false };
   }
   if (gs.currentTurn === myIndex) {
     return { text: `Your turn: ${canWin ? 'you can win, or discard a tile' : 'choose a tile to discard'}`, act: true };

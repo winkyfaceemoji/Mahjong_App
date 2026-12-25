@@ -68,6 +68,12 @@ const T = s => s.split(' ').map(x => ({ suit: S[x[0]], value: V[x[1]] || +x[1], 
     assert.match(C.whyThrow(top, h, top), /the most/);
     assert.doesNotMatch(C.whyThrow(other, h, top), /the most/);
   });
+  check('a weaker discard is explained by what it broke', () => {
+    const h = T('m4 m5 p2 p2 p6 p7 p8 b1 b1 b1 b5 b6 b7 wN'), r = C.rankDiscards(h), best = r[0];
+    const why = n => C.whyWorse(r.find(x => C.kind(x.tile) === C.kind(T(n)[0])), best, h);
+    assert.strictEqual(best.tile.value, 'north');
+    assert.match(why('p2'), /pair/); assert.match(why('b1'), /triplet/); assert.match(why('m4'), /5 of characters/);
+  });
   check('choosing a throw stays quick', () => {
     const t0 = Date.now();
     for (let i = 0; i < 100; i++) C.rankDiscards(M.shuffle(M.createDeck().filter(t => t.suit !== 'flower')).slice(0, 14));

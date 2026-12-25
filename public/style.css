@@ -142,11 +142,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); cur
 #status { flex: 1; min-width: 0; font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--text-2); }
 #status.act { color: var(--warn); }
 #round-wind { color: var(--gold); font-weight: 600; white-space: nowrap; }
-#notice {
-  position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 70;
-  max-width: calc(100vw - 32px); padding: 10px 16px;
-  background: var(--panel); border: 1px solid var(--warn); border-radius: var(--radius);
-}
+#notice { max-width: 45%; padding: 6px 12px; line-height: 1.25; background: var(--dialog); border: 1px solid var(--warn); border-radius: var(--radius); }   /* in the header: covers nothing */
 
 #board {
   flex: 1; min-height: 0; width: 100%; max-width: 1240px; margin: 0 auto;
@@ -176,6 +172,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); cur
   background: var(--gold); color: var(--on-gold);
 }
 #action-top, #action-bottom { position: absolute; right: calc(100% + 8px); }
+#action-left, #action-right { position: absolute; bottom: calc(100% + 4px); left: 4px; }   /* above the tag, so the name keeps its width */
 .seat-tiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .meld, .player-hand-back, .player-flowers, .player-melds { display: flex; }
 .player-melds { flex-wrap: wrap; gap: 8px; }
@@ -233,6 +230,9 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); cur
 .hand-dock--spread .hand-dock-melds { flex-wrap: wrap; gap: 6px 8px; }
 .hand-dock--spread .hand-dock-controls { margin-left: auto; align-items: stretch; flex: none; }
 #game-wrap .hand-dock-row { height: calc(var(--dock-tile-w) * 1.38 + 26px); }
+/* A gentler lift than the shared one: it stays inside the row, clear of the words above. */
+#game-wrap .hand-dock-row .tile.is-hover { transform: translateY(-12px) scale(1.12); }
+.offline #my-area { opacity: 0.5; pointer-events: none; }
 
 /* ─── Hand / match over ─── */
 #game-over { position: fixed; inset: 0; z-index: 100; display: flex; padding: 16px; overflow-y: auto; background: rgba(0, 0, 0, 0.7); }
@@ -280,6 +280,10 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); cur
 .chat-input-row input { flex: 1; min-width: 0; padding: 0 12px; font: inherit; font-size: 16px; }
 .chat-widget { position: fixed; top: 60px; right: 16px; z-index: 60; width: 320px; max-width: calc(100vw - 32px); padding: 14px; background: var(--panel); border: 1px solid var(--control); border-radius: var(--radius); }
 .chat-widget.collapsed { display: none; }
+/* An open chat takes its own column, so it covers no seat. */
+@media (min-width: 1101px) {
+  body:has(.chat-widget:not(.collapsed)) #game-wrap { margin-right: 348px; --dock-tile-w: 44px; --tw: 24px; }
+}
 .player-chat-msg {
   position: fixed; display: none; z-index: 50; width: max-content; max-width: min(240px, calc(100vw - 16px));
   padding: 7px 12px; background: var(--dialog); color: var(--text); border: 1px solid var(--control); border-radius: var(--radius);
@@ -348,7 +352,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); cur
   .player-name-label .seat-wind { width: 22px; height: 22px; font-size: 13px; }
   #board .player-points { padding: 0; background: none; color: var(--gold); }  /* no room for the chip */
   .seat-action { padding: 4px 7px; font-size: 13px; }
-  #action-top, #action-bottom { position: static; }
+  .seat-action { position: static !important; }
   .seat-tiles, .player-melds { gap: 4px; }
   #board .seat-tiles { --tw: clamp(15px, 4.7vw, 22px); }
   #board .player-hand-back .tile.sm { width: 11px; height: 17px; margin-right: -4px; }

@@ -30,6 +30,7 @@ function frame(...kids) { root.replaceChildren(h('div', 'lesson', ...kids)); }
 const backBtn = () => button('Back to lessons', () => showPlan(), 'lesson-back');
 
 function showIntro(step) {
+  if (!history.state?.lesson) history.pushState({ lesson: step.id }, ''); // so Back returns to the plan
   frame(backBtn(), h('h1', '', step.title), pictureRows(step.intro), button('Start', () => play(step, newRound(step.id)), 'main'));
 }
 
@@ -76,8 +77,9 @@ function play(step, round) {
 function showResult(step, round) {
   const score = round.score(), ok = round.passed();
   saveStep(step.id, { done: ok, best: score });
-  const next = STEPS.find(s => !readProgress()[s.id]?.done);
-  frame(h('h1', '', ok ? 'Lesson done' : 'Nearly there'), h('div', 'lesson-score', `${score} of ${ROUND}`),
+  const open = s => !readProgress()[s.id]?.done, at = STEPS.indexOf(step);
+  const next = STEPS.slice(at).find(open) || STEPS.find(open);
+  frame(h('h1', '', ok ? 'Lesson done' : score >= 5 ? 'Nearly there' : 'Keep practising'), h('div', 'lesson-score', `${score} of ${ROUND}`),
     h('p', '', ok ? 'right on the first try.' : `right on the first try. You need ${PASS} to finish this lesson.`),
     h('div', 'lesson-foot', ok && next?.lesson ? button(`Next: ${next.title}`, () => showIntro(next), 'main') : ok ? button('Back to lessons', () => showPlan(), 'main') : button('Try again', () => play(step, newRound(step.id)), 'main'),
       ok && !next?.lesson ? null : button('Back to lessons', () => showPlan())));
@@ -101,8 +103,12 @@ function startPractice(step, card) {
   s.on('gameStarted', () => { clearTimeout(fail); location.href = '/game.html'; });
   s.emit('createRoom', { playerName: 'You' });
 }
+window.addEventListener('popstate', () => showPlan());
 window.addEventListener('pageshow', () => { starting = false; });
 
 const wanted = STEPS.find(s => s.lesson && s.id === new URLSearchParams(location.search).get('lesson'));
-if (wanted) { history.replaceState(null, '', '/'); showIntro(wanted); } else showPlan();
+if (wanted) { history.replaceState(null, '', '/'); showIntro(wanted); } else {
+  showPlan(sessionStorage.getItem('mj-note') || ''); // why a practice hand ended by itself
+  sessionStorage.removeItem('mj-note');
+}
 window.showPlan = showPlan;

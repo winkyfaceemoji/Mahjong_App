@@ -224,7 +224,7 @@ function updateHostControls() {
 let rulesEditor = null, currentRuleset = null, rulesEditorSeeded = false, setRulesetTimer = null;
 const MODE_LABEL = { 'hk-doubling': 'HK Doubling', 'hk-grouped': 'HK Grouped', 'mcr-additive': 'MCR Additive' };
 function renderRulesSummary(rs) {
-  if (rs) $('rules-summary').textContent = `${rs.name || 'Custom'} (${MODE_LABEL[rs.mode] || rs.mode})`;
+  if (rs) $('rules-summary').textContent = `${rs.name || 'Custom'} (${MODE_LABEL[rs.mode] || rs.mode})${rs.mode !== 'mcr-additive' && rs.hk?.minFaan ? `, at least ${rs.hk.minFaan} faan to win` : ''}`;
 }
 (async function initRulesEditor() {
   try {
@@ -464,7 +464,9 @@ socket.on('leftRoom', () => {
 // ── Share / invite link ───────────────────────────────────────────────────
 // Pre-fill the join code from an invite link like  http://host:3000/?code=ABCD
 const inviteCode = new URLSearchParams(location.search).get('code');
-if (inviteCode) {
+if (inviteCode) {   // joining is the main action here
+  $('btn-join').classList.replace('btn-secondary', 'btn-primary');
+  $('btn-create').classList.replace('btn-primary', 'btn-secondary');
   $('room-code-input').value = inviteCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   showFriends();
 } else if (!sessionStorage.getItem('mahjong')) showHome(true); // else tryRejoin decides

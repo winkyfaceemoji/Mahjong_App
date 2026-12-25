@@ -19,7 +19,7 @@ assert.deepEqual(line({ phase: 'discard', currentTurn: 0 }, { canWin: true }), {
 assert.deepEqual(line({ phase: 'discard' }), { text: 'Waiting for Bot Mei to discard', act: false });
 
 const claim = { phase: 'claim', lastDiscard: six, lastDiscardPlayer: 3 };
-assert.deepEqual(line(claim, { canAct: true }), { text: 'Bot Lin discarded the 6 of characters: claim it or pass', act: true });
+assert.deepEqual(line(claim, { canAct: true }), { text: 'Bot Lin discarded the 6 of characters: take it or pass', act: true });
 assert.deepEqual(line(claim), { text: 'Bot Lin discarded the 6 of characters: waiting for the others', act: false });
 assert.deepEqual(line({ ...claim, lastDiscardPlayer: 0 }), { text: 'You discarded the 6 of characters: waiting for the others', act: false });
 assert.deepEqual(line(claim, { responded: true }), { text: 'Waiting for the other players', act: false });

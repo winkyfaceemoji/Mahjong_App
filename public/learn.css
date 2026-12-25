@@ -2,6 +2,7 @@
    (rules in .claude/rules/ui-style.md). */
 .tile-group { display: inline-flex; }
 .tile-group .tile { margin: 1px; }
+.tile-group.named > span { display: inline-flex; flex-direction: column; align-items: center; }
 
 /* ── Lesson plan (home) ── */
 #section-learn { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 24px; }
@@ -48,9 +49,9 @@
 .opt-label { min-width: 150px; }
 .opt-label.ok, .opt-label.ok:disabled { border-color: var(--good); color: var(--text); box-shadow: 0 0 0 1px var(--good); }
 .opt-tile:disabled, .opt-label:disabled { cursor: default; }
-.lesson-msg { min-height: 1.5em; font-size: 17px; line-height: 1.5; max-width: 640px; }
+.lesson-msg { min-height: 3em; font-size: 17px; line-height: 1.5; max-width: 640px; }
 .lesson-msg.good { color: var(--good); }
-.lesson-shown { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; min-height: 52px; }
+.lesson-shown { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; min-height: 56px; }
 .lesson-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; min-height: 44px; }
 .lesson-score { font-size: 42px; line-height: 1; font-weight: 700; }
 
@@ -88,6 +89,7 @@
   .won-hand { justify-content: flex-start; }
 }
 .review-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.review > small { margin-bottom: 8px; color: var(--text-2); }
 .review-row { display: grid; grid-template-columns: auto auto auto auto 1fr; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
 .review-row .tile { width: 26px; height: 36px; }
 .review-row small { color: var(--text-2); }
@@ -101,4 +103,10 @@
   .picture-rows .tile-group { margin-bottom: 8px; }
   .lesson .picture-rows .tile { width: 32px; height: 44px; }
   .lesson .lesson-hand .tile, .lesson .opt-tile .tile, .lesson-offer .tile { width: 44px; height: 61px; }
+}
+@media (max-height: 780px) {
+  .lesson { gap: 14px; }
+  .lesson .picture-rows { gap: 9px 28px; }
+  .lesson .picture-rows .tile { width: 36px; height: 50px; }
+  .guide-card .picture-rows { gap: 8px 24px; }
 }

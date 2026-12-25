@@ -600,7 +600,7 @@ function processClaims(room) {
           opt.every(t => t.id === g.lastDiscard.id || chowIds.has(t.id)));
       if (validChow) {
         p.hand = p.hand.filter(t => !handTiles.includes(t));
-        p.melds.push({ type: 'chow', tiles: [...handTiles, g.lastDiscard] });
+        p.melds.push({ type: 'chow', tiles: sortTiles([...handTiles, g.lastDiscard]) });
         announceAction(room, pi, 'chow', [...handTiles, g.lastDiscard]);
         g.discardPile.pop();
         g.currentTurn = pi;

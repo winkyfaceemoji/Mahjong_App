@@ -86,6 +86,7 @@ socket.on('rejoined', ({ playerIndex, state }) => {
 });
 
 socket.on('rejoinError', () => {
+  if (practice) sessionStorage.setItem('mj-note', 'The game restarted, so that hand is gone. Your progress is saved.');
   sessionStorage.removeItem('mahjong');
   window.location.href = '/';
 });
@@ -94,6 +95,7 @@ socket.on('disconnect', () => {
   const el = document.getElementById('status');
   el.textContent = 'Connection lost. Trying to reconnect…';
   el.classList.remove('act');
+  document.body.classList.add('offline');
 });
 
 socket.on('gameUpdate', state => {
@@ -101,6 +103,7 @@ socket.on('gameUpdate', state => {
   // A fresh game state means a new hand is in progress — clear any game-over overlay.
   const over = document.getElementById('game-over');
   if (over && !over.classList.contains('hidden')) { over.classList.add('hidden'); resetVotes(); }
+  document.body.classList.remove('offline');
   gameState = state;
   if (state.playerIndex != null) myIndex = state.playerIndex;
   // Reset response tracking when entering/leaving a claim or rob window
@@ -148,13 +151,15 @@ socket.on('endVoteUpdate',  ({ voted, needed }) => { endTally  = { voted, needed
 
 socket.on('backToLobby', () => { window.location.href = '/'; });
 
+const gone = new Set(); // players this page has seen drop
 socket.on('playerDisconnected', ({ name }) => {
+  gone.add(name);
   showNotice(`${name} lost connection`);
 });
 
 socket.on('playerReconnected', ({ name }) => {
-  // Our own rejoin announces us too, before the first gameUpdate.
-  if (gameState && name !== gameState.players[myIndex]?.name) showNotice(`${name} is back`);
+  // Everyone "rejoins" when the game page opens, so only welcome back who left.
+  if (gone.delete(name)) showNotice(`${name} is back`);
 });
 
 // Rejected action (e.g. trying to win below the faan minimum).
@@ -471,7 +476,8 @@ function renderDiscards(s) {
     const zone = document.getElementById(`discard-${REL_POS[relSeat(tile.seat ?? 0)]}`);
     lastDiscardEl = zone.appendChild(makeTile(tile, { small: true }));
   });
-  if (lastDiscardEl) lastDiscardEl.classList.add('last-discard');
+  // Once someone takes the newest discard it leaves the pile, so nothing is ringed.
+  if (lastDiscardEl && s.discardPile.at(-1).id === s.lastDiscard?.id) lastDiscardEl.classList.add('last-discard');
   // Long piles get smaller tiles on phones (style.css).
   const longest = Math.max(...REL_POS.map(z => document.getElementById(`discard-${z}`).children.length));
   document.getElementById('center').classList.toggle('crowded', longest > 12);
@@ -625,6 +631,7 @@ function markClaimResponded(claimPanel) {
   if (sp) sp.innerHTML = '';
   renderStatus(gameState);
   driveClock(gameState);
+  coach.render(gameState, myIndex, true);
 }
 
 // ── Turn clock + discard reveal ──────────────────────────────────────────────
@@ -681,6 +688,7 @@ function driveReveal(s) {
       : { clock };   // everyone sees the countdown; only the eligible seat can act
   } else {
     tile = currentDiscard(s);
+    if (tile && s.discardPile?.at(-1)?.id !== tile.id) { discardCtl.hide(); return; } // taken
     const who = (s.lastDiscardPlayer != null) ? (s.players[s.lastDiscardPlayer]?.name || '') : '';
     caption = tile ? `${who} discarded` : '';
     if (tile && !claimResponded && me?.hand) {
