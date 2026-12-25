@@ -7,15 +7,19 @@ paths:
   - "public/ruleset-editor.js"
 ---
 
-# UI style: quiet dark
+# UI style: green table
 
-Theme: near-black and grey, muted felt, tiles are the only bright thing. Dark only.
+Theme: the original green cloth, gold and coloured claim buttons, in the grid layout of
+ADR 0010. A near-black version was built first and Adam chose to go back to these colours.
 Tokens are on `:root` in `public/style.css`. Use them, never a raw colour.
 
-- **Colour has one meaning each.** `--warn` amber: your turn, time, the tile that matters
-  now. `--main` green: the one main action on a screen (Start, Win, Discard). `--ink`:
-  claim buttons and chips. `--good`/`--bad`: points won or lost, errors. Nothing else is
-  coloured. Bots, difficulty and claim types are not colour-coded.
+- **Colours:** `--gold` is the main action (Start, Discard), your turn, time, scores and
+  the room code. Claims are coloured by type: `--win` red, `--kong` orange, `--pong`
+  purple, `--chow` blue. A selected tile is ringed green. Bot levels are green, gold and
+  red. `--good`/`--bad` are points won or lost and errors.
+- Never rely on colour alone: every coloured button or label also has its word.
+- Text needs 4.5:1. `--win`, `--kong`, `--good` and `--bad` are the old colours shifted
+  just enough to reach it, so don't swap the originals back.
 - **Type:** system font, 15px body, never under 13px (tile corner labels excepted).
   Sentence case, no all caps.
 - **No emoji in labels.** The chat emoji bar is the exception.
